@@ -15,6 +15,7 @@ import {
   KeyboardAvoidingView,
   ActivityIndicator,
   FlatList,
+  Modal,
 } from "react-native";
 import { IconSymbol } from "@/components/IconSymbol";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -37,7 +38,13 @@ import {
 import SearchField from "@/components/SearchField";
 import { useAppTheme, useThemeColors } from "@/lib/hooks/useAppTheme";
 import { withOpacity } from "@/styles/theme";
-import { useRealtimeChatParticipant } from "@/lib/hooks/useRealtimeChat";
+import {
+  useTypingStatus,
+  useTypingIndicators,
+  useMultipleUserPresence,
+  usePresenceManagement,
+} from "@/lib/hooks/useRealtimeChat";
+import { VideoCallContainer } from "@/components/VideoCallContainer";
 
 const formatServiceTypeLabel = (serviceType?: string) =>
   serviceType
@@ -178,6 +185,8 @@ export default function ChatScreen() {
   const lastInitializedCaseRef = useRef<string | null>(null);
   const initializationKeyRef = useRef<string | null>(null);
   const activeRoomIdRef = useRef<string | null>(initialRoomId || null);
+  const [showVideoCall, setShowVideoCall] = useState(false);
+  const [callType, setCallType] = useState<"video" | "voice">("video");
 
   const {
     chatMessages,
@@ -264,23 +273,48 @@ export default function ChatScreen() {
   const roomIdForPresence =
     resolvedRoomId || activeRoomIdRef.current || initialRoomId || null;
 
-  const { isPeerOnline, isPeerTyping, announceTyping, forceResetTyping } =
-    useRealtimeChatParticipant({
-      roomId: roomIdForPresence,
-      peerId: agentInfo?.firebaseId,
-      currentUserId: userUid,
-      enabled: Boolean(roomIdForPresence),
-    });
+  // REAL-TIME: Get typing status and control typing indicator
+  const { startTyping, stopTyping } = useTypingStatus(roomIdForPresence);
+
+  // REAL-TIME: Track typing indicators for selected chat
+  const { typingUsers } = useTypingIndicators(roomIdForPresence);
+
+  // Get participant IDs for presence tracking (memoized)
+  const participantIds = useMemo(() => {
+    if (!agentInfo?.firebaseId) return [];
+    return [agentInfo.firebaseId];
+  }, [agentInfo?.firebaseId]);
+
+  // REAL-TIME: Track online status of all participants
+  const { presences } = useMultipleUserPresence(participantIds);
+
+  // Manage current user's presence
+  usePresenceManagement("mobile");
+
+  // Determine peer online status from new hooks
+  const isPeerOnline = useMemo(() => {
+    if (!agentInfo?.firebaseId) return false;
+    const presence = presences[agentInfo.firebaseId];
+    return presence?.status === "online";
+  }, [presences, agentInfo?.firebaseId]);
+
+  // Determine peer typing status from new hooks
+  const isPeerTyping = useMemo(() => {
+    if (!agentInfo?.firebaseId || !typingUsers.length) return false;
+    return typingUsers.some((typing) => typing.userId === agentInfo.firebaseId);
+  }, [typingUsers, agentInfo?.firebaseId]);
 
   const presenceLabel = useMemo(() => {
     if (isPeerTyping) {
-      return t("chat.typing", { defaultValue: "Typing…" });
+      const typingUser = typingUsers.find((u) => u.userId === agentInfo?.firebaseId);
+      const userName = typingUser?.userName || "Someone";
+      return t("chat.typing", { defaultValue: `${userName} is typing…` });
     }
     if (isPeerOnline) {
       return t("chat.online");
     }
     return t("chat.offline");
-  }, [isPeerOnline, isPeerTyping, t]);
+  }, [isPeerOnline, isPeerTyping, typingUsers, agentInfo?.firebaseId, t]);
 
   const presenceColor = useMemo(() => {
     if (isPeerTyping) {
@@ -1057,7 +1091,8 @@ export default function ChatScreen() {
       return;
     }
 
-    forceResetTyping();
+    // REAL-TIME: Stop typing indicator when sending message
+    stopTyping();
 
     const messageText = message.trim();
     const attachments = selectedAttachments || [];
@@ -1294,13 +1329,45 @@ export default function ChatScreen() {
             </View>
           </View>
 
-          <Pressable style={styles.searchButton} onPress={toggleSearchToolbar}>
-            <IconSymbol
-              name={isSearchToolbarVisible ? "xmark" : "magnifyingglass"}
-              size={24}
-              color={theme.colors.text}
-            />
-          </Pressable>
+          <View style={styles.headerActions}>
+            {roomIdForPresence && (
+              <>
+                <Pressable
+                  style={styles.callButton}
+                  onPress={() => {
+                    setCallType("voice");
+                    setShowVideoCall(true);
+                  }}
+                >
+                  <MaterialCommunityIcons
+                    name="phone"
+                    size={22}
+                    color={colors.primary}
+                  />
+                </Pressable>
+                <Pressable
+                  style={styles.callButton}
+                  onPress={() => {
+                    setCallType("video");
+                    setShowVideoCall(true);
+                  }}
+                >
+                  <MaterialCommunityIcons
+                    name="video"
+                    size={22}
+                    color={colors.primary}
+                  />
+                </Pressable>
+              </>
+            )}
+            <Pressable style={styles.searchButton} onPress={toggleSearchToolbar}>
+              <IconSymbol
+                name={isSearchToolbarVisible ? "xmark" : "magnifyingglass"}
+                size={24}
+                color={theme.colors.text}
+              />
+            </Pressable>
+          </View>
         </View>
 
         <KeyboardAvoidingView
@@ -1779,7 +1846,16 @@ export default function ChatScreen() {
                 value={message}
                 onChangeText={(text) => {
                   setMessage(text);
-                  announceTyping(text.trim().length > 0);
+                  // REAL-TIME: Start typing indicator when user types
+                  if (text.trim().length > 0) {
+                    startTyping();
+                  } else {
+                    stopTyping();
+                  }
+                }}
+                onBlur={() => {
+                  // REAL-TIME: Stop typing indicator when input loses focus
+                  stopTyping();
                 }}
                 multiline
                 maxLength={500}
@@ -1805,6 +1881,67 @@ export default function ChatScreen() {
             </Pressable>
           </View>
         </KeyboardAvoidingView>
+
+        {/* Video Call Modal */}
+        {showVideoCall && roomIdForPresence && userUid && (
+          <Modal
+            visible={showVideoCall}
+            animationType="slide"
+            presentationStyle="fullScreen"
+            onRequestClose={() => setShowVideoCall(false)}
+          >
+            <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+              <View style={styles.videoCallHeader}>
+                <Pressable
+                  style={styles.closeCallButton}
+                  onPress={() => setShowVideoCall(false)}
+                >
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={24}
+                    color={colors.text}
+                  />
+                </Pressable>
+                <Text style={[styles.videoCallTitle, { color: colors.text }]}>
+                  {callType === "video" ? "Video Call" : "Voice Call"}
+                </Text>
+                <View style={{ width: 24 }} />
+              </View>
+              <VideoCallContainer
+                roomId={roomIdForPresence}
+                userId={userUid}
+                userName={
+                  user?.displayName ||
+                  user?.email ||
+                  "User"
+                }
+                onLeaveRoom={() => setShowVideoCall(false)}
+                onError={(error) => {
+                  logger.error("[Chat] Video call error", { error });
+                  showAlert({
+                    title: t("video.error") || "Call Error",
+                    message: error.message || "An error occurred during the call",
+                    actions: [
+                      {
+                        text: t("common.close"),
+                        variant: "primary",
+                        onPress: () => setShowVideoCall(false),
+                      },
+                    ],
+                  });
+                }}
+                canPublish={true}
+                canLogin={true}
+                callType={callType}
+                metadata={{
+                  callType,
+                  caseId: resolvedCaseId,
+                  agentId: agentInfo?.firebaseId,
+                }}
+              />
+            </SafeAreaView>
+          </Modal>
+        )}
       </SafeAreaView>
     </>
   );
@@ -1857,8 +1994,34 @@ const styles = StyleSheet.create({
   agentStatus: {
     fontSize: 12,
   },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  callButton: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: "transparent",
+  },
   searchButton: {
     padding: 8,
+  },
+  videoCallHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(0,0,0,0.1)",
+  },
+  closeCallButton: {
+    padding: 8,
+  },
+  videoCallTitle: {
+    fontSize: 18,
+    fontWeight: "600",
   },
   chatContainer: {
     flex: 1,
