@@ -102,9 +102,7 @@ export async function createCallInvitation(
  * Accept a call invitation
  * @param invitationId - Full invitation ID: "call-{roomId}"
  */
-export async function acceptCall(
-  invitationId: string,
-): Promise<{
+export async function acceptCall(invitationId: string): Promise<{
   success: boolean;
   data: { invitationId: string; status: "accepted" };
 }> {

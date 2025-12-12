@@ -503,6 +503,7 @@
     "send": "Envoyer",
     "online": "En ligne",
     "offline": "Hors ligne",
+    "away": "Absent",
     "typing": "en train de taper...",
     "noMessages": "Aucun message pour le moment",
     "loadMore": "Charger plus",

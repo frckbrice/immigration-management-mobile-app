@@ -42,7 +42,6 @@ import {
   useTypingStatus,
   useTypingIndicators,
   useMultipleUserPresence,
-  usePresenceManagement,
 } from "@/lib/hooks/useRealtimeChat";
 import { VideoCallContainer } from "@/components/VideoCallContainer";
 import {
@@ -425,14 +424,19 @@ export default function ChatScreen() {
   // REAL-TIME: Track online status of all participants
   const { presences } = useMultipleUserPresence(participantIds);
 
-  // Manage current user's presence
-  usePresenceManagement("mobile");
-
   // Determine peer online status from new hooks
   const isPeerOnline = useMemo(() => {
     if (!agentInfo?.firebaseId) return false;
     const presence = presences[agentInfo.firebaseId];
     return presence?.status === "online";
+  }, [presences, agentInfo?.firebaseId]);
+
+  const peerPresenceStatus = useMemo(() => {
+    if (!agentInfo?.firebaseId) return "offline" as const;
+    return (presences[agentInfo.firebaseId]?.status ?? "offline") as
+      | "online"
+      | "offline"
+      | "away";
   }, [presences, agentInfo?.firebaseId]);
 
   // Determine peer typing status from new hooks
@@ -452,8 +456,18 @@ export default function ChatScreen() {
     if (isPeerOnline) {
       return t("chat.online");
     }
+    if (peerPresenceStatus === "away") {
+      return t("chat.away", { defaultValue: "Away" });
+    }
     return t("chat.offline");
-  }, [isPeerOnline, isPeerTyping, typingUsers, agentInfo?.firebaseId, t]);
+  }, [
+    isPeerOnline,
+    isPeerTyping,
+    peerPresenceStatus,
+    typingUsers,
+    agentInfo?.firebaseId,
+    t,
+  ]);
 
   const presenceColor = useMemo(() => {
     if (isPeerTyping) {

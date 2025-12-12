@@ -31,10 +31,10 @@ import { ScrollProvider } from "@/contexts/ScrollContext";
 import { palette, themes } from "@/styles/theme";
 import "@/lib/i18n";
 import { useSettingsStore } from "@/stores/settings/settingsStore";
-import { presenceService } from "@/lib/services/presenceService";
 import i18n from "@/lib/i18n";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
+import { usePresenceManagement } from "@/lib/hooks/useRealtimeChat";
 import {
   subscribeToIncomingCalls,
   CallInvitation,
@@ -148,6 +148,8 @@ function AppContent() {
   const { showToast } = useToast();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  // Presence should be tracked globally (not only inside the Chat screen)
+  usePresenceManagement("mobile");
   const [incomingCall, setIncomingCall] = React.useState<CallInvitation | null>(
     null,
   );
@@ -217,12 +219,6 @@ function AppContent() {
     // Initialize auth state listener on app start
     initializeAuthListener();
     logger.info("App layout initialized");
-
-    // Temporarily disabled presence tracking to test app functionality
-    // const cleanupPresence = presenceService.initializePresenceTracking();
-    // return () => {
-    //     cleanupPresence?.();
-    // };
   }, []);
 
   useEffect(() => {

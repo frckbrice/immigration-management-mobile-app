@@ -8,7 +8,7 @@ import {
   registerTypingOnDisconnect,
   setTyping,
   setUserOffline,
-  setUserOnline,
+  startPresenceTracking,
 } from "@/lib/services/presenceService";
 import { presenceService } from "@/lib/services/presenceService";
 import { logger } from "@/lib/utils/logger";
@@ -235,17 +235,22 @@ function subscribeToMultipleUserPresence(
     logger.error("Firebase Database is not initialized");
     return () => {};
   }
-  const presenceRef = ref(database, "presence");
-  const userIdSet = new Set(userIds);
+  const db = database;
+  const uniqueUserIds = Array.from(new Set(userIds)).filter(Boolean);
+  if (uniqueUserIds.length === 0) {
+    callback({});
+    return () => {};
+  }
 
-  const unsubscribe = onValue(presenceRef, (snapshot) => {
-    const presences: Record<string, UserPresence> = {};
-    snapshot.forEach((childSnapshot) => {
-      const userId = childSnapshot.key;
-      if (userId && userIdSet.has(userId)) {
-        const data = childSnapshot.val();
-        presences[userId] = {
-          userId: data.userId || userId,
+  // PERF: subscribe only to the users we need (avoid reading the whole /presence node).
+  const currentPresences: Record<string, UserPresence> = {};
+  const unsubscribes = uniqueUserIds.map((uid) => {
+    const userPresenceRef = ref(db, `presence/${uid}`);
+    return onValue(userPresenceRef, (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.val();
+        currentPresences[uid] = {
+          userId: data.userId || uid,
           status: data.status || "offline",
           lastSeen:
             typeof data.lastSeen === "number"
@@ -255,13 +260,16 @@ function subscribeToMultipleUserPresence(
                 : Date.now(),
           platform: data.platform,
         };
+      } else {
+        delete currentPresences[uid];
       }
+
+      callback({ ...currentPresences });
     });
-    callback(presences);
   });
 
   return () => {
-    off(presenceRef);
+    unsubscribes.forEach((u) => u());
   };
 }
 
@@ -514,7 +522,7 @@ export function usePresenceManagement(
   useEffect(() => {
     if (!user || !firebaseUserId) return;
 
-    const detach = setUserOnline(firebaseUserId, platform);
+    const detach = startPresenceTracking(firebaseUserId, platform);
 
     return () => {
       detach();

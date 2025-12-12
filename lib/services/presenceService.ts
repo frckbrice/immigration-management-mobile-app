@@ -4,21 +4,22 @@
 import {
   onDisconnect,
   onValue,
-  off,
   ref,
   remove,
   serverTimestamp,
   set,
   Unsubscribe,
 } from "firebase/database";
+import { AppState } from "react-native";
 import { auth, getDatabaseInstance } from "@/lib/firebase/config";
 import { logger } from "@/lib/utils/logger";
 
 type PresencePlatform = "web" | "mobile" | "desktop";
+type PresenceStatus = "online" | "offline" | "away";
 
 interface PresenceRecord {
   userId: string;
-  status: "online" | "offline";
+  status: PresenceStatus;
   lastSeen: object | number;
   platform?: PresencePlatform;
 }
@@ -31,10 +32,13 @@ interface TypingRecord {
 }
 
 const connectionListeners = new Map<string, Unsubscribe>();
+const presenceAppStateListeners = new Map<string, { remove: () => void }>();
+const heartbeatTimers = new Map<string, ReturnType<typeof setInterval>>();
+const latestPresenceStatus = new Map<string, PresenceStatus>();
 
 function createPresenceRecord(
   userId: string,
-  status: "online" | "offline",
+  status: PresenceStatus,
   platform: PresencePlatform,
 ): PresenceRecord {
   return {
@@ -55,70 +59,7 @@ export function setUserOnline(
   userUid: string,
   platform: PresencePlatform = "mobile",
 ): () => void {
-  if (!userUid) {
-    return () => undefined;
-  }
-
-  const database = getDatabaseInstance();
-  if (!database) {
-    logger.warn("Firebase Database is not available for presence tracking");
-    return () => undefined;
-  }
-
-  // Avoid duplicating listeners for the same user
-  const existingListener = connectionListeners.get(userUid);
-  if (existingListener) {
-    existingListener();
-  }
-
-  const userStatusRef = ref(database, `presence/${userUid}`);
-  const connectedRef = ref(database, ".info/connected");
-  const offlineRecord = createPresenceRecord(userUid, "offline", platform);
-  const onlineRecord = createPresenceRecord(userUid, "online", platform);
-
-  const unsubscribe = onValue(
-    connectedRef,
-    (snapshot) => {
-      const isConnected = snapshot.val();
-      if (!isConnected) {
-        return;
-      }
-
-      onDisconnect(userStatusRef)
-        .set(offlineRecord)
-        .catch((error) => {
-          logger.error("Failed to register presence onDisconnect handler", {
-            error,
-            userUid: userUid.substring(0, 8),
-          });
-        })
-        .then(() => {
-          set(userStatusRef, onlineRecord).catch((error) => {
-            logger.error("Failed to set user online status", {
-              error,
-              userUid: userUid.substring(0, 8),
-            });
-          });
-        });
-    },
-    (error) => {
-      logger.error("Presence connection listener error", {
-        error,
-        userUid: userUid.substring(0, 8),
-      });
-    },
-  );
-
-  connectionListeners.set(userUid, unsubscribe);
-
-  return () => {
-    const listener = connectionListeners.get(userUid);
-    if (listener) {
-      listener();
-      connectionListeners.delete(userUid);
-      off(connectedRef);
-    }
-  };
+  return startPresenceTracking(userUid, platform);
 }
 
 /**
@@ -141,11 +82,8 @@ export function setUserOffline(
   const offlineRecord = createPresenceRecord(userUid, "offline", platform);
 
   try {
-    const disconnectListener = connectionListeners.get(userUid);
-    if (disconnectListener) {
-      disconnectListener();
-      connectionListeners.delete(userUid);
-    }
+    stopPresenceTracking(userUid);
+    latestPresenceStatus.set(userUid, "offline");
     return set(userStatusRef, offlineRecord);
   } catch (error) {
     logger.error("Failed to set user offline status", {
@@ -154,6 +92,154 @@ export function setUserOffline(
     });
     return undefined;
   }
+}
+
+/**
+ * Explicitly mark a user as away (backgrounded).
+ * Best-effort; should not block UI.
+ */
+export function setUserAway(
+  userUid: string,
+  platform: PresencePlatform = "mobile",
+): Promise<void> | undefined {
+  if (!userUid) {
+    return undefined;
+  }
+
+  const database = getDatabaseInstance();
+  if (!database) {
+    return undefined;
+  }
+
+  const userStatusRef = ref(database, `presence/${userUid}`);
+  latestPresenceStatus.set(userUid, "away");
+  return set(userStatusRef, createPresenceRecord(userUid, "away", platform));
+}
+
+function stopPresenceTracking(userUid: string) {
+  const existingListener = connectionListeners.get(userUid);
+  if (existingListener) {
+    existingListener();
+    connectionListeners.delete(userUid);
+  }
+
+  const appStateSub = presenceAppStateListeners.get(userUid);
+  if (appStateSub) {
+    appStateSub.remove();
+    presenceAppStateListeners.delete(userUid);
+  }
+
+  const timer = heartbeatTimers.get(userUid);
+  if (timer) {
+    clearInterval(timer);
+    heartbeatTimers.delete(userUid);
+  }
+}
+
+/**
+ * Fully compatible mobile presence tracking (contract match):
+ * - presence/{uid}: { userId, status: online|offline|away, lastSeen: serverTimestamp(), platform }
+ * - Uses /.info/connected + onDisconnect to ensure offline when connection drops
+ * - Uses AppState transitions to set away/online
+ * - Heartbeat refreshes lastSeen while active + connected
+ */
+export function startPresenceTracking(
+  userUid: string,
+  platform: PresencePlatform = "mobile",
+): () => void {
+  if (!userUid) {
+    return () => undefined;
+  }
+
+  const database = getDatabaseInstance();
+  if (!database) {
+    logger.warn("Firebase Database is not available for presence tracking");
+    return () => undefined;
+  }
+
+  // Avoid duplicating listeners for the same user
+  stopPresenceTracking(userUid);
+
+  const userStatusRef = ref(database, `presence/${userUid}`);
+  const connectedRef = ref(database, ".info/connected");
+  const offlineRecord = createPresenceRecord(userUid, "offline", platform);
+
+  const applyForegroundStatus = (nextAppState: string) => {
+    if (nextAppState === "active") {
+      latestPresenceStatus.set(userUid, "online");
+      set(
+        userStatusRef,
+        createPresenceRecord(userUid, "online", platform),
+      ).catch(() => undefined);
+      return;
+    }
+
+    latestPresenceStatus.set(userUid, "away");
+    set(userStatusRef, createPresenceRecord(userUid, "away", platform)).catch(
+      () => undefined,
+    );
+  };
+
+  // Track app state transitions (away/online)
+  const appStateSub = AppState.addEventListener(
+    "change",
+    applyForegroundStatus,
+  );
+  presenceAppStateListeners.set(userUid, appStateSub);
+
+  // Default to current app state
+  applyForegroundStatus(AppState.currentState);
+
+  // Connection listener manages onDisconnect + (re-)setting current status
+  const unsubscribeConnected = onValue(
+    connectedRef,
+    (snapshot) => {
+      const isConnected = snapshot.val() === true;
+      if (!isConnected) {
+        return;
+      }
+
+      onDisconnect(userStatusRef)
+        .set(offlineRecord)
+        .catch(() => undefined)
+        .then(() => {
+          // Re-apply current status (online/away) whenever we reconnect.
+          const status = latestPresenceStatus.get(userUid) ?? "online";
+          set(
+            userStatusRef,
+            createPresenceRecord(userUid, status, platform),
+          ).catch(() => undefined);
+        });
+
+      // Heartbeat: keep lastSeen fresh while active (and connected)
+      const existing = heartbeatTimers.get(userUid);
+      if (existing) {
+        clearInterval(existing);
+      }
+      const timer = setInterval(() => {
+        if (latestPresenceStatus.get(userUid) !== "online") {
+          return;
+        }
+        set(
+          userStatusRef,
+          createPresenceRecord(userUid, "online", platform),
+        ).catch(() => undefined);
+      }, 30_000);
+      heartbeatTimers.set(userUid, timer);
+    },
+    () => undefined,
+  );
+
+  connectionListeners.set(userUid, unsubscribeConnected);
+
+  return () => {
+    stopPresenceTracking(userUid);
+    // Best-effort explicit offline on cleanup
+    set(
+      userStatusRef,
+      createPresenceRecord(userUid, "offline", platform),
+    ).catch(() => undefined);
+  };
 }
 
 /**
@@ -289,7 +375,7 @@ export const presenceService = {
     });
 
     return () => {
-      off(presenceRef);
+      unsubscribe();
     };
   },
 
@@ -334,7 +420,7 @@ export const presenceService = {
     });
 
     return () => {
-      off(typingRef);
+      unsubscribe();
     };
   },
 

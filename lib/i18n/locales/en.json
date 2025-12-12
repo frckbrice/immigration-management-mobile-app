@@ -524,6 +524,7 @@
     "send": "Send",
     "online": "Online",
     "offline": "Offline",
+    "away": "Away",
     "typing": "typing...",
     "noMessages": "No messages yet",
     "loadMore": "Load More",
