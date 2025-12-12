@@ -148,7 +148,8 @@ function AppContent() {
   const { showToast } = useToast();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  // Presence should be tracked globally (not only inside the Chat screen)
+  // Presence should be tracked globally so the agent can see this user online,
+  // and this client can reliably read the agent's presence updates.
   usePresenceManagement("mobile");
   const [incomingCall, setIncomingCall] = React.useState<CallInvitation | null>(
     null,

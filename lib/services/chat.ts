@@ -436,7 +436,9 @@ class ChatService {
 
     const userChatsRef = ref(db, `userChats/${userId}`);
 
-    const listener = onValue(
+    let didLogPermissionDenied = false;
+
+    const unsubscribe = onValue(
       userChatsRef,
       async () => {
         try {
@@ -451,38 +453,42 @@ class ChatService {
         }
       },
       (error: any) => {
-        // Handle permission errors gracefully
-        const errorCode = error?.code || "";
-        const errorMessage = error?.message || "";
-
-        if (
+        const errorCode = String(error?.code || "");
+        const errorMessage = String(error?.message || "");
+        const isPermissionDenied =
           errorCode === "PERMISSION_DENIED" ||
-          errorMessage.includes("permission_denied")
-        ) {
-          logger.error("Conversation subscription permission denied", {
-            userId,
-            authUid: currentUser?.uid,
-            errorCode,
-            errorMessage,
-            troubleshooting: {
-              check1: "Verify userId matches auth.uid",
-              check2: "Verify Firebase security rules allow read access",
-              check3: "Verify user is authenticated",
-              check4: "Check Firebase Console > Realtime Database > Rules",
-            },
-          });
-          // Call callback with empty array to prevent UI from breaking
+          errorMessage.includes("permission_denied");
+
+        // During logout (or token refresh), it's normal to briefly receive PERMISSION_DENIED
+        // from any live RTDB listener. Treat this as best-effort and stop spamming logs.
+        if (isPermissionDenied) {
+          const authUid = auth.currentUser?.uid;
+          if (!didLogPermissionDenied && __DEV__) {
+            didLogPermissionDenied = true;
+            logger.warn("Conversation subscription permission denied (expected on logout)", {
+              userId,
+              authUid,
+            });
+          }
           callback([]);
-        } else {
-          logger.error("Conversation subscription error", { userId, error });
-          // On other errors, still provide empty array to prevent crashes
-          callback([]);
+          // If we are no longer authenticated for this path, detach the listener.
+          if (!authUid || authUid !== userId) {
+            try {
+              unsubscribe();
+            } catch {
+              // ignore
+            }
+          }
+          return;
         }
+
+        logger.error("Conversation subscription error", { userId, error });
+        callback([]);
       },
     );
 
     return () => {
-      off(userChatsRef, "value", listener);
+      unsubscribe();
     };
   }
 
@@ -669,14 +675,11 @@ class ChatService {
             lastMessageTime: timestamp,
           });
         } catch (indexError: any) {
-          logger.warn(
-            "[Chat] Failed to update sender userChats index (non-fatal)",
-            {
-              error: indexError?.message || String(indexError),
-              senderId: senderId?.substring?.(0, 8) || senderId,
-              chatRoomId,
-            },
-          );
+          logger.warn("[Chat] Failed to update sender userChats index (non-fatal)", {
+            error: indexError?.message || String(indexError),
+            senderId: senderId?.substring?.(0, 8) || senderId,
+            chatRoomId,
+          });
         }
 
         // Best-effort attempt to update the other participant (may be denied by rules).
@@ -1061,7 +1064,12 @@ class ChatService {
             updatedAt: Date.now(),
           });
 
-          // (debug) intentionally quiet to reduce log noise
+          logger.info("Added case to existing chat room", {
+            caseId,
+            caseReference,
+            chatRoomId,
+            totalCases: updatedCaseRefs.length,
+          });
         }
       } else {
         // Create new conversation
@@ -1087,43 +1095,26 @@ class ChatService {
         await set(conversationRef, chatMetadata);
 
         // Create userChats index entries
-        // IMPORTANT (rules): clients may only write to userChats/{auth.uid}/...
-        const currentUid = auth.currentUser?.uid;
-        const agentEntry = {
-          chatId: chatRoomId,
-          participantName: clientName,
-          lastMessage: null,
-          lastMessageTime: null,
-        };
-        const clientEntry = {
-          chatId: chatRoomId,
-          participantName: agentName,
-          lastMessage: null,
-          lastMessageTime: null,
-        };
+        await Promise.all([
+          set(ref(db, `userChats/${agentId}/${chatRoomId}`), {
+            chatId: chatRoomId,
+            participantName: clientName,
+            lastMessage: null,
+            lastMessageTime: null,
+          }),
+          set(ref(db, `userChats/${clientId}/${chatRoomId}`), {
+            chatId: chatRoomId,
+            participantName: agentName,
+            lastMessage: null,
+            lastMessageTime: null,
+          }),
+        ]);
 
-        if (currentUid === agentId) {
-          await set(ref(db, `userChats/${agentId}/${chatRoomId}`), agentEntry);
-          // Best-effort: server should populate the other side
-          set(
-            ref(db, `userChats/${clientId}/${chatRoomId}`),
-            clientEntry,
-          ).catch(() => undefined);
-        } else if (currentUid === clientId) {
-          await set(
-            ref(db, `userChats/${clientId}/${chatRoomId}`),
-            clientEntry,
-          );
-          set(ref(db, `userChats/${agentId}/${chatRoomId}`), agentEntry).catch(
-            () => undefined,
-          );
-        } else {
-          // Fallback: try both best-effort, but don't fail initialization
-          await Promise.allSettled([
-            set(ref(db, `userChats/${agentId}/${chatRoomId}`), agentEntry),
-            set(ref(db, `userChats/${clientId}/${chatRoomId}`), clientEntry),
-          ]);
-        }
+        logger.info("Firebase chat initialized", {
+          caseId,
+          caseReference,
+          chatRoomId,
+        });
       }
     } catch (error) {
       logger.error("Failed to initialize conversation", error);
