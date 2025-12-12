@@ -26,7 +26,22 @@
     "ok": "OK",
     "unknownDate": "Unknown date",
     "unknownError": "Unknown error",
-    "now": "Now"
+    "now": "Now",
+    "tryAgain": "Try Again"
+  },
+  "video": {
+    "incomingVoiceCall": "Incoming Voice Call",
+    "incomingVideo": "Incoming video call",
+    "outgoingVideo": "Outgoing Video call",
+    "error": "Error",
+    "initializing": "initializing",
+    "loading": "Loading...",
+    "connecting": "connexion ...",
+    "trialExpired": "Your 30-day trial has expired.\nUpgrade your account to continue using the service.",
+    "videoCallUnavailable": "Video calling is temporarily unavailable. Please try again later or contact support.",
+    "voiceCallUnavailable": "Voice calling is temporarily unavailable. Please try again later or contact support.",
+    "videoCallUnableToStart": "Unable to start the video call. Please try again later.",
+    "voiceCallUnableToStart": "Unable to start the voice call. Please try again later."
   },
   "email": {
     "detailTitle": "Email",

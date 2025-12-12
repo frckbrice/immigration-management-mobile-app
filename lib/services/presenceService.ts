@@ -35,7 +35,7 @@ const connectionListeners = new Map<string, Unsubscribe>();
 function createPresenceRecord(
   userId: string,
   status: "online" | "offline",
-  platform: PresencePlatform
+  platform: PresencePlatform,
 ): PresenceRecord {
   return {
     userId,
@@ -53,7 +53,7 @@ function createPresenceRecord(
  */
 export function setUserOnline(
   userUid: string,
-  platform: PresencePlatform = "mobile"
+  platform: PresencePlatform = "mobile",
 ): () => void {
   if (!userUid) {
     return () => undefined;
@@ -106,7 +106,7 @@ export function setUserOnline(
         error,
         userUid: userUid.substring(0, 8),
       });
-    }
+    },
   );
 
   connectionListeners.set(userUid, unsubscribe);
@@ -126,7 +126,7 @@ export function setUserOnline(
  */
 export function setUserOffline(
   userUid: string,
-  platform: PresencePlatform = "mobile"
+  platform: PresencePlatform = "mobile",
 ): Promise<void> | undefined {
   if (!userUid) {
     return undefined;
@@ -164,7 +164,7 @@ export function setTyping(
   userUid: string,
   userName: string | undefined,
   chatRoomId: string,
-  isTyping: boolean
+  isTyping: boolean,
 ): Promise<void> | undefined {
   if (!userUid || !chatRoomId) {
     return undefined;
@@ -201,7 +201,7 @@ export function setTyping(
  */
 export function registerTypingOnDisconnect(
   chatRoomId: string,
-  userUid: string
+  userUid: string,
 ): void {
   if (!chatRoomId || !userUid) {
     return;
@@ -230,7 +230,7 @@ export function registerTypingOnDisconnect(
  */
 export function clearTyping(
   chatRoomId: string,
-  userUid: string
+  userUid: string,
 ): Promise<void> | undefined {
   if (!chatRoomId || !userUid) {
     return undefined;
@@ -264,7 +264,7 @@ export const presenceService = {
 
   subscribeToUserPresence(
     userId: string | null | undefined,
-    callback: (state: "online" | "offline") => void
+    callback: (state: "online" | "offline") => void,
   ): () => void {
     if (!userId) {
       callback("offline");
@@ -295,7 +295,7 @@ export const presenceService = {
 
   subscribeToTyping(
     roomId: string | null | undefined,
-    callback: (typingMap: Record<string, boolean>) => void
+    callback: (typingMap: Record<string, boolean>) => void,
   ): () => void {
     if (!roomId) {
       callback({});

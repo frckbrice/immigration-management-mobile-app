@@ -26,7 +26,8 @@
     "ok": "OK",
     "unknownDate": "Date inconnue",
     "unknownError": "Erreur inconnue",
-    "now": "Maintenant"
+    "now": "Maintenant",
+    "tryAgain": "Réessayer"
   },
   "email": {
     "detailTitle": "Courriel",
@@ -479,6 +480,22 @@
     "composeNoCasesTitle": "Aucun conseiller disponible pour le moment",
     "composeNoCasesDescription": "Lorsqu'un conseiller sera assigné à l'un de vos dossiers, vous pourrez démarrer un courriel directement ici.",
     "composeGoToCases": "Voir mes dossiers"
+  },
+  "video": {
+    "incomingVoiceCall": "Appel Vocal Sortant",
+    "incomingVideo": "Appel vidéo entrant",
+    "outgoingVideo": "Appel vidéo sortant",
+    "error": "Erreur",
+    "initializing": "lancement de la video",
+    "loading": "Chargement...",
+    "connecting": "connexion ...",
+    "trialExpired": "Votre période d’essai de 30 jours est expirée.\nMettez à niveau votre compte pour continuer à utiliser le service.",
+    "sdkMissingTitle": "L’appel vidéo n’est pas disponible dans cette version.",
+    "sdkMissingSubtitle": "Installez le SDK ZegoCloud RN ou contactez le support.",
+    "videoCallUnavailable": "L'appel vidéo est temporairement indisponible. Veuillez réessayer plus tard ou contacter le support.",
+    "voiceCallUnavailable": "L'appel vocal est temporairement indisponible. Veuillez réessayer plus tard ou contacter le support.",
+    "videoCallUnableToStart": "Impossible de démarrer l'appel vidéo. Veuillez réessayer plus tard.",
+    "voiceCallUnableToStart": "Impossible de démarrer l'appel vocal. Veuillez réessayer plus tard."
   },
   "chat": {
     "title": "Chat",

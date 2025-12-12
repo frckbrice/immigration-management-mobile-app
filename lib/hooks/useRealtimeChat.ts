@@ -192,12 +192,12 @@ export interface TypingIndicator {
 // Helper function to subscribe to user presence
 function subscribeToUserPresence(
   userId: string,
-  callback: (presence: UserPresence | null) => void
+  callback: (presence: UserPresence | null) => void,
 ): () => void {
   const database = getDatabaseInstance();
   if (!database) {
     logger.error("Firebase Database is not initialized");
-    return () => { };
+    return () => {};
   }
   const presenceRef = ref(database, `presence/${userId}`);
 
@@ -228,12 +228,12 @@ function subscribeToUserPresence(
 // Helper function to subscribe to multiple users presence
 function subscribeToMultipleUserPresence(
   userIds: string[],
-  callback: (presences: Record<string, UserPresence>) => void
+  callback: (presences: Record<string, UserPresence>) => void,
 ): () => void {
   const database = getDatabaseInstance();
   if (!database) {
     logger.error("Firebase Database is not initialized");
-    return () => { };
+    return () => {};
   }
   const presenceRef = ref(database, "presence");
   const userIdSet = new Set(userIds);
@@ -269,12 +269,12 @@ function subscribeToMultipleUserPresence(
 function subscribeToTyping(
   chatRoomId: string,
   currentUserId: string | null,
-  callback: (typingUsers: TypingIndicator[]) => void
+  callback: (typingUsers: TypingIndicator[]) => void,
 ): () => void {
   const database = getDatabaseInstance();
   if (!database) {
     logger.error("Firebase Database is not initialized");
-    return () => { };
+    return () => {};
   }
   const typingRef = ref(database, `typing/${chatRoomId}`);
 
@@ -370,16 +370,19 @@ export function useMultipleUserPresence(userIds: string[]) {
       setIsLoading(false);
     }, 1000);
 
-    const unsubscribe = subscribeToMultipleUserPresence(userIds, (newPresences) => {
-      // Clear timeout if Firebase responds
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+    const unsubscribe = subscribeToMultipleUserPresence(
+      userIds,
+      (newPresences) => {
+        // Clear timeout if Firebase responds
+        if (timeoutRef.current) {
+          clearTimeout(timeoutRef.current);
+        }
 
-      // Only use real Firebase data
-      setPresences(newPresences);
-      setIsLoading(false);
-    });
+        // Only use real Firebase data
+        setPresences(newPresences);
+        setIsLoading(false);
+      },
+    );
 
     return () => {
       if (timeoutRef.current) {
@@ -406,7 +409,11 @@ export function useTypingIndicators(chatRoomId: string | null) {
       return;
     }
 
-    const unsubscribe = subscribeToTyping(chatRoomId, firebaseUserId, setTypingUsers);
+    const unsubscribe = subscribeToTyping(
+      chatRoomId,
+      firebaseUserId,
+      setTypingUsers,
+    );
 
     return () => {
       unsubscribe();
@@ -499,7 +506,7 @@ export function useTypingStatus(chatRoomId: string | null) {
  * Automatically sets user online and handles disconnect
  */
 export function usePresenceManagement(
-  platform: "web" | "mobile" | "desktop" = "mobile"
+  platform: "web" | "mobile" | "desktop" = "mobile",
 ) {
   const { user } = useAuthStore();
   const firebaseUserId = auth?.currentUser?.uid ?? null;

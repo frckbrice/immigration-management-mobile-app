@@ -45,6 +45,14 @@ import {
   usePresenceManagement,
 } from "@/lib/hooks/useRealtimeChat";
 import { VideoCallContainer } from "@/components/VideoCallContainer";
+import {
+  createCallInvitation,
+  subscribeToCallStatus,
+  cancelCall,
+  endCall,
+  getCallRoomId,
+  CallInvitation,
+} from "@/lib/services/callInvitationService";
 
 const formatServiceTypeLabel = (serviceType?: string) =>
   serviceType
@@ -187,6 +195,20 @@ export default function ChatScreen() {
   const activeRoomIdRef = useRef<string | null>(initialRoomId || null);
   const [showVideoCall, setShowVideoCall] = useState(false);
   const [callType, setCallType] = useState<"video" | "voice">("video");
+  const [activeCallInvitation, setActiveCallInvitation] =
+    useState<CallInvitation | null>(null);
+  const [callRoomId, setCallRoomId] = useState<string | null>(null);
+  const callStatusUnsubscribeRef = useRef<(() => void) | null>(null);
+  const outgoingNoAnswerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const outgoingAttemptRef = useRef<0 | 1>(0);
+  const activeInvitationRef = useRef<CallInvitation | null>(null);
+  const inviteParamsRef = useRef<{
+    toFirebaseId: string;
+    toUserName: string;
+    callMode: "video" | "audio";
+  } | null>(null);
 
   const {
     chatMessages,
@@ -217,6 +239,121 @@ export default function ChatScreen() {
   useEffect(() => {
     conversationsRef.current = conversations;
   }, [conversations]);
+
+  useEffect(() => {
+    activeInvitationRef.current = activeCallInvitation;
+  }, [activeCallInvitation]);
+
+  const clearOutgoingTimer = useCallback(() => {
+    if (outgoingNoAnswerTimerRef.current) {
+      clearTimeout(outgoingNoAnswerTimerRef.current);
+      outgoingNoAnswerTimerRef.current = null;
+    }
+  }, []);
+
+  const cleanupOutgoingCall = useCallback(() => {
+    clearOutgoingTimer();
+    if (callStatusUnsubscribeRef.current) {
+      callStatusUnsubscribeRef.current();
+      callStatusUnsubscribeRef.current = null;
+    }
+    setShowVideoCall(false);
+    setActiveCallInvitation(null);
+    setCallRoomId(null);
+    outgoingAttemptRef.current = 0;
+    inviteParamsRef.current = null;
+  }, [clearOutgoingTimer]);
+
+  const startOutgoingNoAnswerTimer = useCallback(
+    (invitationId: string) => {
+      clearOutgoingTimer();
+      outgoingNoAnswerTimerRef.current = setTimeout(async () => {
+        const inv = activeInvitationRef.current;
+        if (!inv || inv.id !== invitationId) return;
+        if (inv.status !== "pending" && inv.status !== "ringing") return;
+
+        // Outgoing fail-safe: cancel if still not answered after 65s
+        try {
+          await cancelCall(invitationId);
+        } catch {
+          // ignore
+        }
+
+        // Auto-retry exactly once
+        if (outgoingAttemptRef.current === 0 && inviteParamsRef.current) {
+          outgoingAttemptRef.current = 1;
+          try {
+            const nextParams = inviteParamsRef.current;
+            const { invitationId: nextInvitationId, roomId } =
+              await createCallInvitation(nextParams);
+
+            setCallRoomId(roomId);
+            setShowVideoCall(true);
+
+            if (callStatusUnsubscribeRef.current) {
+              callStatusUnsubscribeRef.current();
+              callStatusUnsubscribeRef.current = null;
+            }
+
+            const unsubscribe = subscribeToCallStatus(
+              nextInvitationId,
+              (nextInvitation) => {
+                if (!nextInvitation) {
+                  cleanupOutgoingCall();
+                  return;
+                }
+
+                setActiveCallInvitation(nextInvitation);
+
+                if (nextInvitation.status === "accepted") {
+                  clearOutgoingTimer();
+                  setCallRoomId(nextInvitation.roomId);
+                  return;
+                }
+
+                if (
+                  ["cancelled", "rejected", "ended"].includes(
+                    nextInvitation.status,
+                  )
+                ) {
+                  cleanupOutgoingCall();
+                }
+              },
+            );
+
+            callStatusUnsubscribeRef.current = unsubscribe;
+            startOutgoingNoAnswerTimer(nextInvitationId);
+          } catch {
+            cleanupOutgoingCall();
+          }
+          return;
+        }
+
+        cleanupOutgoingCall();
+      }, 65000);
+    },
+    [clearOutgoingTimer, cleanupOutgoingCall],
+  );
+
+  const handleCloseCallUI = useCallback(() => {
+    const inv = activeInvitationRef.current;
+    const invitationId = inv?.id;
+    const status = inv?.status;
+
+    // Always close UI immediately for good UX
+    cleanupOutgoingCall();
+
+    if (!invitationId) return;
+
+    // Best-effort server sync (never block UI / never show error)
+    if (status === "pending" || status === "ringing") {
+      cancelCall(invitationId).catch(() => undefined);
+      return;
+    }
+    if (status === "accepted") {
+      endCall(invitationId).catch(() => undefined);
+    }
+  }, [cleanupOutgoingCall]);
 
   const userRef = useRef(user);
   useEffect(() => {
@@ -306,7 +443,9 @@ export default function ChatScreen() {
 
   const presenceLabel = useMemo(() => {
     if (isPeerTyping) {
-      const typingUser = typingUsers.find((u) => u.userId === agentInfo?.firebaseId);
+      const typingUser = typingUsers.find(
+        (u) => u.userId === agentInfo?.firebaseId,
+      );
       const userName = typingUser?.userName || "Someone";
       return t("chat.typing", { defaultValue: `${userName} is typing…` });
     }
@@ -1194,6 +1333,118 @@ export default function ChatScreen() {
   };
 
   // Format message timestamp
+  // Initiate call using invitation API
+  const initiateCall = useCallback(
+    async (callMode: "video" | "audio") => {
+      if (!userUid || !agentInfo?.firebaseId) {
+        throw new Error("Missing user or agent information");
+      }
+
+      try {
+        logger.info("[Chat] Initiating call", {
+          callMode,
+          toFirebaseId: agentInfo.firebaseId.substring(0, 8),
+        });
+
+        // Set call type for UI (audio -> voice for VideoCallContainer)
+        setCallType(callMode === "audio" ? "voice" : "video");
+
+        // Create call invitation via API
+        const params = {
+          toFirebaseId: agentInfo.firebaseId, // Firebase UID (not PostgreSQL ID)
+          toUserName: agentInfo.name || "Agent",
+          callMode,
+        } as const;
+
+        inviteParamsRef.current = params;
+        outgoingAttemptRef.current = 0;
+
+        const { invitationId, roomId } = await createCallInvitation(params);
+
+        logger.info("[Chat] Call invitation created", {
+          invitationId,
+          roomId: roomId.substring(0, 8),
+        });
+
+        // Store invitation and room ID
+        setCallRoomId(roomId);
+        setShowVideoCall(true);
+
+        // Subscribe to call status changes
+        if (callStatusUnsubscribeRef.current) {
+          callStatusUnsubscribeRef.current();
+        }
+
+        const unsubscribe = subscribeToCallStatus(
+          invitationId,
+          (invitation) => {
+            if (!invitation) {
+              // Invitation was deleted/cancelled
+              logger.info("[Chat] Call invitation removed");
+              cleanupOutgoingCall();
+              return;
+            }
+
+            setActiveCallInvitation(invitation);
+
+            switch (invitation.status) {
+              case "accepted":
+                // Call was accepted - VideoCallContainer will join ZegoCloud
+                logger.info("[Chat] Call accepted", {
+                  roomId: invitation.roomId,
+                });
+                setCallRoomId(invitation.roomId); // Use exact roomId from invitation
+                clearOutgoingTimer();
+                break;
+              case "rejected":
+                logger.info("[Chat] Call rejected");
+                showAlert({
+                  title: t("video.callRejected") || "Call Rejected",
+                  message:
+                    t("video.callRejectedMessage") || "The call was rejected",
+                  actions: [{ text: t("common.close"), variant: "primary" }],
+                });
+                cleanupOutgoingCall();
+                break;
+              case "cancelled":
+                logger.info("[Chat] Call cancelled");
+                cleanupOutgoingCall();
+                break;
+              case "ended":
+                logger.info("[Chat] Call ended");
+                cleanupOutgoingCall();
+                break;
+            }
+          },
+        );
+
+        callStatusUnsubscribeRef.current = unsubscribe;
+        startOutgoingNoAnswerTimer(invitationId);
+      } catch (error: any) {
+        logger.error("[Chat] Failed to initiate call", {
+          error: error.message,
+        });
+        throw error;
+      }
+    },
+    [
+      userUid,
+      agentInfo,
+      showAlert,
+      t,
+      cleanupOutgoingCall,
+      clearOutgoingTimer,
+      startOutgoingNoAnswerTimer,
+    ],
+  );
+
+  // Cleanup call subscription on unmount
+  useEffect(() => {
+    return () => {
+      cleanupOutgoingCall();
+    };
+  }, [cleanupOutgoingCall]);
+
   const formatMessageTime = useCallback((timestamp: number) => {
     if (!timestamp || isNaN(timestamp) || timestamp <= 0) {
       return "Invalid date";
@@ -1330,13 +1581,25 @@ export default function ChatScreen() {
           </View>
 
           <View style={styles.headerActions}>
-            {roomIdForPresence && (
+            {roomIdForPresence && agentInfo?.firebaseId && userUid && (
               <>
                 <Pressable
                   style={styles.callButton}
-                  onPress={() => {
-                    setCallType("voice");
-                    setShowVideoCall(true);
+                  onPress={async () => {
+                    try {
+                      await initiateCall("audio");
+                    } catch (error: any) {
+                      logger.error("[Chat] Failed to initiate voice call", {
+                        error,
+                      });
+                      showAlert({
+                        title: t("video.error") || "Call Error",
+                        message: error.message || "Failed to start voice call",
+                        actions: [
+                          { text: t("common.close"), variant: "primary" },
+                        ],
+                      });
+                    }
                   }}
                 >
                   <MaterialCommunityIcons
@@ -1347,9 +1610,21 @@ export default function ChatScreen() {
                 </Pressable>
                 <Pressable
                   style={styles.callButton}
-                  onPress={() => {
-                    setCallType("video");
-                    setShowVideoCall(true);
+                  onPress={async () => {
+                    try {
+                      await initiateCall("video");
+                    } catch (error: any) {
+                      logger.error("[Chat] Failed to initiate video call", {
+                        error,
+                      });
+                      showAlert({
+                        title: t("video.error") || "Call Error",
+                        message: error.message || "Failed to start video call",
+                        actions: [
+                          { text: t("common.close"), variant: "primary" },
+                        ],
+                      });
+                    }
                   }}
                 >
                   <MaterialCommunityIcons
@@ -1360,7 +1635,10 @@ export default function ChatScreen() {
                 </Pressable>
               </>
             )}
-            <Pressable style={styles.searchButton} onPress={toggleSearchToolbar}>
+            <Pressable
+              style={styles.searchButton}
+              onPress={toggleSearchToolbar}
+            >
               <IconSymbol
                 name={isSearchToolbarVisible ? "xmark" : "magnifyingglass"}
                 size={24}
@@ -1827,7 +2105,7 @@ export default function ChatScreen() {
 
             <View
               style={[
-                styles.inputWrapper,
+                styles.composer,
                 {
                   backgroundColor: theme.dark
                     ? withOpacity(colors.surfaceAlt, 0.8)
@@ -1860,41 +2138,43 @@ export default function ChatScreen() {
                 multiline
                 maxLength={500}
               />
-            </View>
 
-            <Pressable
-              style={[
-                styles.sendButton,
-                {
-                  backgroundColor: colors.primary,
-                  shadowColor: withOpacity(
-                    theme.dark ? colors.secondary : colors.primary,
-                    0.45,
-                  ),
-                },
-                !message.trim() && styles.sendButtonDisabled,
-              ]}
-              onPress={handleSend}
-              disabled={!message.trim()}
-            >
-              <MaterialCommunityIcons name="send" size={22} color="#FFFFFF" />
-            </Pressable>
+              <Pressable
+                style={[
+                  styles.sendButton,
+                  {
+                    backgroundColor: colors.primary,
+                    shadowColor: withOpacity(
+                      theme.dark ? colors.secondary : colors.primary,
+                      0.45,
+                    ),
+                  },
+                  !message.trim() && styles.sendButtonDisabled,
+                ]}
+                onPress={handleSend}
+                disabled={!message.trim()}
+              >
+                <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" />
+              </Pressable>
+            </View>
           </View>
         </KeyboardAvoidingView>
 
         {/* Video Call Modal */}
-        {showVideoCall && roomIdForPresence && userUid && (
+        {showVideoCall && callRoomId && userUid && (
           <Modal
             visible={showVideoCall}
             animationType="slide"
             presentationStyle="fullScreen"
-            onRequestClose={() => setShowVideoCall(false)}
+            onRequestClose={handleCloseCallUI}
           >
-            <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+            <SafeAreaView
+              style={{ flex: 1, backgroundColor: colors.background }}
+            >
               <View style={styles.videoCallHeader}>
                 <Pressable
                   style={styles.closeCallButton}
-                  onPress={() => setShowVideoCall(false)}
+                  onPress={handleCloseCallUI}
                 >
                   <MaterialCommunityIcons
                     name="close"
@@ -1903,29 +2183,34 @@ export default function ChatScreen() {
                   />
                 </Pressable>
                 <Text style={[styles.videoCallTitle, { color: colors.text }]}>
-                  {callType === "video" ? "Video Call" : "Voice Call"}
+                  {activeCallInvitation?.status === "ringing"
+                    ? t("video.calling") || "Calling..."
+                    : callType === "video"
+                      ? "Video Call"
+                      : "Voice Call"}
                 </Text>
                 <View style={{ width: 24 }} />
               </View>
               <VideoCallContainer
-                roomId={roomIdForPresence}
+                roomId={callRoomId}
                 userId={userUid}
-                userName={
-                  user?.displayName ||
-                  user?.email ||
-                  "User"
-                }
-                onLeaveRoom={() => setShowVideoCall(false)}
+                userName={user?.displayName || user?.email || "User"}
+                onLeaveRoom={() => {
+                  handleCloseCallUI();
+                }}
                 onError={(error) => {
                   logger.error("[Chat] Video call error", { error });
                   showAlert({
                     title: t("video.error") || "Call Error",
-                    message: error.message || "An error occurred during the call",
+                    message:
+                      error.message || "An error occurred during the call",
                     actions: [
                       {
                         text: t("common.close"),
                         variant: "primary",
-                        onPress: () => setShowVideoCall(false),
+                        onPress: () => {
+                          handleCloseCallUI();
+                        },
                       },
                     ],
                   });
@@ -2199,7 +2484,7 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
@@ -2212,31 +2497,37 @@ const styles = StyleSheet.create({
   attachButton: {
     paddingHorizontal: 8,
     paddingVertical: 6,
-    marginBottom: 4,
   },
-  inputWrapper: {
+  composer: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
     borderRadius: 24,
     borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: Platform.OS === "ios" ? 12 : 10,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: Platform.OS === "ios" ? 10 : 8,
+    minHeight: 46,
     maxHeight: 120,
   },
   input: {
+    flex: 1,
+    width: "100%",
     fontSize: 16,
     lineHeight: 20,
     maxHeight: 100,
-    padding: 0,
+    paddingVertical: 0,
+    paddingRight: 10,
+    paddingLeft: 0,
+    textAlignVertical: "center",
   },
   sendButton: {
-    borderRadius: 24,
-    backgroundColor: "#0B93F6",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    flexShrink: 0,
   },
   sendButtonDisabled: {
     opacity: 0.5,

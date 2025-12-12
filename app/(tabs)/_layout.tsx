@@ -10,7 +10,10 @@ import {
 } from "react-native";
 import { Tabs } from "expo-router";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import FloatingTabBar, { TabBarItem } from "@/components/FloatingTabBar";
 import { IconSymbol } from "@/components/IconSymbol";
 import { useAppTheme } from "@/lib/hooks/useAppTheme";
@@ -103,7 +106,13 @@ export default function TabLayout() {
     }
 
     return base;
-  }, [colors.backdrop, colors.surface, colors.surfaceElevated, colors.text, theme.dark]);
+  }, [
+    colors.backdrop,
+    colors.surface,
+    colors.surfaceElevated,
+    colors.text,
+    theme.dark,
+  ]);
 
   const renderCustomTabBar = useCallback(
     (props: BottomTabBarProps, focusedRouteName: string) => (

@@ -83,8 +83,13 @@ export default function ProfileScreen() {
 
         // Validate the URL - ensure it's absolute
         const imageUrl = uploadResult.url;
-        if (!imageUrl || (typeof imageUrl === "string" && !imageUrl.startsWith("http"))) {
-          logger.error("Invalid image URL received from upload", { url: imageUrl });
+        if (
+          !imageUrl ||
+          (typeof imageUrl === "string" && !imageUrl.startsWith("http"))
+        ) {
+          logger.error("Invalid image URL received from upload", {
+            url: imageUrl,
+          });
           throw new Error("Invalid image URL received from server");
         }
 
@@ -293,7 +298,9 @@ export default function ProfileScreen() {
                       setImageLoadError(true);
                     }}
                     onLoad={() => {
-                      logger.info("Profile picture loaded successfully", { uri: avatarUri });
+                      logger.info("Profile picture loaded successfully", {
+                        uri: avatarUri,
+                      });
                       setImageLoadError(false);
                     }}
                   />

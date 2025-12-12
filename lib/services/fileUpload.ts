@@ -57,7 +57,8 @@ export async function uploadFileToAPI(
 
     const uploadedUrl = response.data.data?.url;
     if (!uploadedUrl) {
-      const errorMessage = response.data.error || "Upload failed: No URL returned";
+      const errorMessage =
+        response.data.error || "Upload failed: No URL returned";
       logger.error("File upload failed: No URL returned", {
         fileName,
         response: response.data,
@@ -67,7 +68,10 @@ export async function uploadFileToAPI(
     }
 
     // Validate URL is absolute
-    if (!uploadedUrl.startsWith("http://") && !uploadedUrl.startsWith("https://")) {
+    if (
+      !uploadedUrl.startsWith("http://") &&
+      !uploadedUrl.startsWith("https://")
+    ) {
       logger.error("File upload returned invalid URL (not absolute)", {
         fileName,
         url: uploadedUrl,
@@ -87,8 +91,9 @@ export async function uploadFileToAPI(
     };
   } catch (error: any) {
     const errorStatus = error.response?.status;
-    const errorMessage = error.response?.data?.error || error.message || "Upload failed";
-    
+    const errorMessage =
+      error.response?.data?.error || error.message || "Upload failed";
+
     logger.error("File upload error", {
       fileName,
       status: errorStatus,

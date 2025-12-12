@@ -1,4 +1,6 @@
 import { ExpoConfig, ConfigContext } from "expo/config";
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const withMavenRepositories = require("./plugins/withMavenRepositories");
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -75,6 +77,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
+    withMavenRepositories,
   ],
   experiments: {
     typedRoutes: true,

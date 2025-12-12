@@ -660,7 +660,9 @@ export default function PreferencesScreen() {
                       />
                     </View>
                     <View style={styles.optionTextContainer}>
-                      <Text style={[styles.optionTitle, { color: colors.text }]}>
+                      <Text
+                        style={[styles.optionTitle, { color: colors.text }]}
+                      >
                         {t("profile.resetOnboarding", {
                           defaultValue: "Reset Onboarding",
                         })}

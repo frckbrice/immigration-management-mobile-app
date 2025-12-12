@@ -737,7 +737,10 @@ export default function MessagesScreen() {
 
   const listData = useMemo<(Conversation | Message)[]>(
     () =>
-      (isChatSegment ? filteredConversations : filteredEmailData) as (Conversation | Message)[],
+      (isChatSegment ? filteredConversations : filteredEmailData) as (
+        | Conversation
+        | Message
+      )[],
     [filteredConversations, filteredEmailData, isChatSegment],
   );
 

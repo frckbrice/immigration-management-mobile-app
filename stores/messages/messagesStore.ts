@@ -222,6 +222,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
   },
 
   fetchConversations: async (userId: string, force = false) => {
+    logger.info("fetchConversations:start", { userId, force });
     if (!userId) {
       const existing = get().unsubscribeConversations;
       if (existing) {
@@ -251,6 +252,12 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
       existingConversations.length > 0 &&
       now - lastConversationsFetchedAt < CONVERSATIONS_CACHE_TTL
     ) {
+      logger.info("fetchConversations:cache-hit", {
+        userId,
+        lastConversationsFetchedAt,
+        ageMs: now - lastConversationsFetchedAt,
+        existingCount: existingConversations.length,
+      });
       return;
     }
 
@@ -258,6 +265,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     try {
       const conversations = await chatService.loadConversations(userId);
       // Clear any previous errors and set conversations (even if empty)
+      logger.info("fetchConversations:success", {
+        userId,
+        count: conversations.length,
+      });
       set({
         conversations,
         unreadChatTotal: computeUnreadChatTotal(conversations),
@@ -269,6 +280,10 @@ export const useMessagesStore = create<MessagesState>((set, get) => ({
     } catch (error: any) {
       const message = error?.message || "Failed to load conversations";
       logger.error("Error loading conversations", error);
+      logger.error("fetchConversations:failure", {
+        userId,
+        message,
+      });
       set({
         conversationsError: message,
         isConversationsLoading: false,
