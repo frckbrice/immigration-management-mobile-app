@@ -1,5 +1,6 @@
 import * as React from "react";
 import { createContext, useCallback, useContext } from "react";
+import { logger } from "@/lib/utils/logger";
 
 // Safely import ExtensionStorage - it may not be available on all platforms
 let ExtensionStorage: any = null;
@@ -25,7 +26,7 @@ export function WidgetProvider({ children }: { children: React.ReactNode }) {
         ExtensionStorage.reloadWidget();
       } catch (error) {
         // Silently fail - widgets are optional
-        console.debug("Widget reload failed (non-critical):", error);
+        logger.debug("Widget reload failed (non-critical)", error);
       }
     }
   }, []);
@@ -35,7 +36,7 @@ export function WidgetProvider({ children }: { children: React.ReactNode }) {
       try {
         ExtensionStorage.reloadWidget();
       } catch (error) {
-        console.debug("Widget refresh failed (non-critical):", error);
+        logger.debug("Widget refresh failed (non-critical)", error);
       }
     }
   }, []);

@@ -27,6 +27,8 @@ yarn-error.*
 
 *.tsbuildinfo
 
+coverage/
+
 .natively/
 
 android/

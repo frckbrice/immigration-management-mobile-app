@@ -6,7 +6,7 @@ import React, {
   useRef,
 } from "react";
 import {
-  Pressable,
+  TouchableOpacity,
   StyleSheet,
   View,
   Text,
@@ -253,7 +253,7 @@ export default function CasesScreen() {
               backgroundColor: theme.dark ? "#111827" : colors.surface,
               borderColor: colors.accent,
               borderWidth: StyleSheet.hairlineWidth,
-              shadowColor: "green",
+              shadowColor: colors.backdrop,
             },
           ]}
         >
@@ -269,17 +269,17 @@ export default function CasesScreen() {
             returnKeyType="search"
           />
           {searchQuery.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
+            <TouchableOpacity
               onPress={() => setSearchQuery("")}
               style={styles.searchClearButton}
+              activeOpacity={0.7}
             >
               <IconSymbol
                 name="xmark.circle.fill"
                 size={18}
                 color={colors.muted}
               />
-            </Pressable>
+            </TouchableOpacity>
           )}
         </View>
 
@@ -287,23 +287,23 @@ export default function CasesScreen() {
           {filterOptions.map((filter) => {
             const isActive = selectedFilter === filter.key;
             return (
-              <Pressable
+              <TouchableOpacity
                 key={filter.key}
-                accessibilityRole="button"
                 onPress={() => setSelectedFilter(filter.key)}
+                activeOpacity={0.7}
                 style={[
                   styles.filterChip,
                   {
                     backgroundColor: isActive
-                      ? withOpacity(colors.primary, theme.dark ? 0.32 : 0.16)
+                      ? withOpacity(colors.primary, theme.dark ? 0.5 : 0.25)
                       : theme.dark
                         ? colors.surfaceElevated
                         : colors.surfaceAlt,
                     borderColor: isActive
-                      ? withOpacity(colors.primary, theme.dark ? 0.7 : 0.8)
+                      ? withOpacity(colors.primary, theme.dark ? 0.85 : 0.9)
                       : withOpacity(
                           colors.borderStrong,
-                          theme.dark ? 0.5 : 0.5,
+                        theme.dark ? 0.7 : 0.7,
                         ),
                     borderWidth: StyleSheet.hairlineWidth * 2,
                   },
@@ -319,75 +319,85 @@ export default function CasesScreen() {
                 >
                   {filter.label}
                 </Text>
-              </Pressable>
+              </TouchableOpacity>
             );
           })}
         </View>
 
         <View style={[styles.actionButtons, styles.block]}>
-          <Pressable
+          <TouchableOpacity
             style={[
               styles.actionButton,
               styles.actionButtonFirst,
               {
                 backgroundColor: withOpacity(
                   colors.primary,
-                  theme.dark ? 0.22 : 0.1,
+                  theme.dark ? 0.4 : 0.2,
                 ),
                 borderColor: withOpacity(
                   colors.primary,
-                  theme.dark ? 0.6 : 0.28,
+                  theme.dark ? 0.75 : 0.45,
                 ),
               },
             ]}
             onPress={handleUploadNavigation}
+            activeOpacity={0.8}
           >
-            <IconSymbol name="doc.fill" size={22} color={colors.primary} />
-            <Text style={[styles.actionButtonText, { color: colors.primary }]}>
+            <IconSymbol name="doc.fill" size={20} color={colors.primary} />
+            <Text
+              style={[styles.actionButtonText, { color: colors.primary }]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
               {t("documents.upload")}
             </Text>
-          </Pressable>
-          <Pressable
+          </TouchableOpacity>
+          <TouchableOpacity
             style={[
               styles.actionButton,
               {
                 backgroundColor: withOpacity(
                   colors.accent,
-                  theme.dark ? 0.22 : 0.12,
+                  theme.dark ? 0.4 : 0.2,
                 ),
                 borderColor: withOpacity(
                   colors.accent,
-                  theme.dark ? 0.55 : 0.28,
+                  theme.dark ? 0.75 : 0.45,
                 ),
               },
             ]}
             onPress={handleTemplateNavigation}
+            activeOpacity={0.8}
           >
             <IconSymbol
               name="arrow.down.doc.fill"
-              size={22}
+              size={20}
               color={colors.accent}
             />
-            <Text style={[styles.actionButtonText, { color: colors.accent }]}>
+            <Text
+              style={[styles.actionButtonText, { color: colors.accent }]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
               {t("documents.downloadTemplates")}
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         </View>
 
         {error ? (
-          <Pressable
-            accessibilityRole="button"
+          <TouchableOpacity
             onPress={handleRefresh}
+            activeOpacity={0.8}
             style={[
               styles.errorContainer,
               {
                 backgroundColor: withOpacity(
                   colors.danger,
-                  theme.dark ? 0.25 : 0.1,
+                  theme.dark ? 0.4 : 0.2,
                 ),
                 borderColor: withOpacity(
                   colors.danger,
-                  theme.dark ? 0.55 : 0.3,
+                  theme.dark ? 0.75 : 0.5,
                 ),
               },
             ]}
@@ -395,7 +405,7 @@ export default function CasesScreen() {
             <Text style={[styles.errorText, { color: colors.danger }]}>
               {error}
             </Text>
-          </Pressable>
+          </TouchableOpacity>
         ) : null}
       </View>
     ),
@@ -505,19 +515,24 @@ export default function CasesScreen() {
         100,
       );
       return (
-        <Pressable
+        <TouchableOpacity
           style={[
             styles.caseCard,
             {
               backgroundColor: theme.dark ? "#111827" : colors.surface,
               borderColor: withOpacity(
                 colors.borderStrong,
-                theme.dark ? 0.35 : 0.16,
+                theme.dark ? 0.6 : 0.3,
               ),
-              shadowColor: colors.backdrop,
+              shadowColor: "#00C853",
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: theme.dark ? 0.4 : 0.6,
+              shadowRadius: 8,
+              elevation: 6,
             },
           ]}
           onPress={() => handleCasePress(item)}
+          activeOpacity={0.8}
         >
           <View style={styles.caseHeader}>
             <View style={styles.caseHeaderLeft}>
@@ -536,7 +551,7 @@ export default function CasesScreen() {
                 {
                   backgroundColor: withOpacity(
                     statusColor,
-                    theme.dark ? 0.35 : 0.15,
+                    theme.dark ? 0.5 : 0.25,
                   ),
                 },
               ]}
@@ -565,7 +580,7 @@ export default function CasesScreen() {
                 {
                   backgroundColor: withOpacity(
                     colors.muted,
-                    theme.dark ? 0.3 : 0.15,
+                    theme.dark ? 0.5 : 0.25,
                   ),
                 },
               ]}
@@ -584,7 +599,7 @@ export default function CasesScreen() {
               {t("cases.lastUpdated")}: {formatDateLabel(item.lastUpdated)}
             </Text>
           </View>
-        </Pressable>
+        </TouchableOpacity>
       );
     },
     [colors, theme.dark, getStatusColor, getStatusLabel, handleCasePress, t],
@@ -635,20 +650,21 @@ export default function CasesScreen() {
               })}
             </Text>
           </View>
-          <Pressable
-            onPress={() => router.push("/(tabs)/notifications")}
+          <TouchableOpacity
+            onPress={() => router.push("/(tabs)/messages")}
+            activeOpacity={0.7}
             style={[
               styles.headerAction,
               {
                 backgroundColor: withOpacity(
                   colors.primary,
-                  theme.dark ? 0.22 : 0.12,
+                  theme.dark ? 0.4 : 0.2,
                 ),
               },
             ]}
           >
             <IconSymbol name="bell.fill" size={22} color={colors.text} />
-          </Pressable>
+          </TouchableOpacity>
         </View>
 
         <FlatList
@@ -690,7 +706,7 @@ export default function CasesScreen() {
           removeClippedSubviews
         />
 
-        <Pressable
+        <TouchableOpacity
           style={[
             styles.fab,
             {
@@ -700,9 +716,10 @@ export default function CasesScreen() {
             },
           ]}
           onPress={() => router.push("/cases/new")}
+          activeOpacity={0.8}
         >
           <IconSymbol name="plus" size={28} color={colors.onPrimary} />
-        </Pressable>
+        </TouchableOpacity>
       </SafeAreaView>
     </>
   );
@@ -755,6 +772,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderWidth: StyleSheet.hairlineWidth,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   searchInput: {
     flex: 1,
@@ -772,9 +793,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
+    // borderWidth: StyleSheet.hairlineWidth,
     marginRight: 8,
     marginBottom: 8,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   filterChipText: {
     fontSize: 14,
@@ -790,8 +815,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 16,
+    paddingHorizontal: 12,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
+    minWidth: 0,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    // elevation: 0.5,
   },
   actionButtonFirst: {
     marginRight: 12,
@@ -799,16 +830,18 @@ const styles = StyleSheet.create({
   actionButtonText: {
     fontSize: 15,
     fontWeight: "600",
-    marginLeft: 10,
+    marginLeft: 8,
+    flexShrink: 1,
+    textAlign: "center",
   },
   caseCard: {
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 5,
     borderWidth: StyleSheet.hairlineWidth,
   },
   caseHeader: {
@@ -899,6 +932,10 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   errorText: {
     fontSize: 14,

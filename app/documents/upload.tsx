@@ -32,12 +32,13 @@ import { uploadFileToAPI } from "@/lib/services/fileUpload";
 import type { Case } from "@/lib/types";
 import { useThemeColors } from "@/lib/hooks/useAppTheme";
 import { withOpacity } from "@/styles/theme";
+import { logger } from "@/lib/utils/logger";
 
-const DOCUMENT_TYPE_OPTIONS: Array<{
+const DOCUMENT_TYPE_OPTIONS: {
   value: string;
   icon: string;
   labelKey: string;
-}> = [
+}[] = [
   { value: "PASSPORT", icon: "globe", labelKey: "documents.types.passport" },
   {
     value: "ID_CARD",
@@ -105,7 +106,7 @@ export default function UploadDocumentScreen() {
     hasRequestedCasesRef.current = true;
 
     fetchCases().catch((error) => {
-      console.warn("Failed to fetch cases", error);
+      logger.warn("Failed to fetch cases", error);
       showAlert({
         title: t("common.error"),
         message: t("documents.casesLoadError", {
@@ -170,7 +171,7 @@ export default function UploadDocumentScreen() {
 
   const handleRetry = useCallback(() => {
     fetchCases().catch((error) => {
-      console.warn("Failed to refetch cases", error);
+      logger.warn("Failed to refetch cases", error);
     });
   }, [fetchCases]);
 
@@ -288,7 +289,7 @@ export default function UploadDocumentScreen() {
         });
       }
     } catch (error: any) {
-      console.warn("Upload failed", error);
+      logger.warn("Upload failed", error);
       dismissActiveUploadToast();
       showAlert({
         title: t("common.error"),

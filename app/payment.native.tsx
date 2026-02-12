@@ -32,6 +32,7 @@ import { useAuthStore } from "@/stores/auth/authStore";
 import { useSubscriptionStore } from "@/stores/subscription/subscriptionStore";
 import { logger } from "@/lib/utils/logger";
 import { useTranslation } from "@/lib/hooks/useTranslation";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 
 export default function PaymentScreen() {
   const { t } = useTranslation();
@@ -137,7 +138,7 @@ export default function PaymentScreen() {
         });
         showAlert({
           title: t("payments.paymentFailed"),
-          message: error.message || t("payments.paymentFailedMessage"),
+          message: getUserFriendlyErrorMessage(error, t),
           actions: [{ text: t("common.close", { defaultValue: "Close" }) }],
         });
         return;
@@ -265,7 +266,7 @@ export default function PaymentScreen() {
       showToast({
         type: "error",
         title: t("payments.paymentError"),
-        message: error.message || t("payments.unexpectedError"),
+        message: getUserFriendlyErrorMessage(error, t),
       });
     } finally {
       logger.info("Payment flow finished", {
@@ -400,7 +401,9 @@ export default function PaymentScreen() {
                 }}
                 style={styles.cardField}
                 onCardChange={(cardDetails) => {
-                  console.log("Card details changed:", cardDetails.complete);
+                  logger.debug("Card details changed", {
+                    complete: cardDetails.complete,
+                  });
                   setCardComplete(cardDetails.complete);
                 }}
               />

@@ -26,7 +26,22 @@
     "ok": "OK",
     "unknownDate": "Unknown date",
     "unknownError": "Unknown error",
-    "now": "Now"
+    "now": "Now",
+    "tryAgain": "Try Again"
+  },
+  "video": {
+    "incomingVoiceCall": "Incoming Voice Call",
+    "incomingVideo": "Incoming video call",
+    "outgoingVideo": "Outgoing Video call",
+    "error": "Error",
+    "initializing": "initializing",
+    "loading": "Loading...",
+    "connecting": "connexion ...",
+    "trialExpired": "Your 30-day trial has expired.\nUpgrade your account to continue using the service.",
+    "videoCallUnavailable": "Video calling is temporarily unavailable. Please try again later or contact support.",
+    "voiceCallUnavailable": "Voice calling is temporarily unavailable. Please try again later or contact support.",
+    "videoCallUnableToStart": "Unable to start the video call. Please try again later.",
+    "voiceCallUnableToStart": "Unable to start the voice call. Please try again later."
   },
   "email": {
     "detailTitle": "Email",
@@ -68,6 +83,10 @@
     "confirmPassword": "Confirm Password",
     "acceptTerms": "I accept the Terms and Conditions",
     "acceptPrivacy": "I accept the Privacy Policy",
+    "acceptGdpr": "I agree to the Privacy Policy (GDPR) and consent to the processing of my data.",
+    "invalidCredentials": "Invalid email or password.",
+    "accountDisabled": "This account has been disabled.",
+    "tooManyAttempts": "Too many attempts. Please try again later.",
     "registrationSuccess": "Registration Successful!",
     "checkEmail": "We've sent a verification email to your inbox. Please check your email and verify your account before logging in.",
     "continueToLogin": "Continue to Login",
@@ -316,6 +335,11 @@
     "downloadFailedMessage": "Unable to download this template.",
     "downloadOpenErrorTitle": "Unable to open file",
     "downloadOpenErrorMessage": "This file cannot be opened on your device.",
+    "previewError": "Failed to load preview",
+    "previewUnavailableTitle": "Preview unavailable",
+    "previewUnavailableMessage": "We could not open this template. Please download it instead.",
+    "previewTemplate": "Preview",
+    "previewTemplateHint": "Open template preview",
     "tapToDownload": "Tap to download",
     "noTemplates": "No templates available right now.",
     "noDownloads": "No downloads yet.",
@@ -504,6 +528,7 @@
     "send": "Send",
     "online": "Online",
     "offline": "Offline",
+    "away": "Away",
     "typing": "typing...",
     "noMessages": "No messages yet",
     "loadMore": "Load More",
@@ -682,7 +707,7 @@
     "passwordsDontMatch": "Passwords do not match",
     "passwordsDoNotMatch": "Passwords do not match",
     "confirmPasswordRequired": "Please confirm your password",
-    "acceptTerms": "You must accept Terms and Privacy Policy"
+    "acceptTerms": "You must accept the Privacy Policy (GDPR)"
   },
   "modals": {
     "standardModal": "Standard Modal",

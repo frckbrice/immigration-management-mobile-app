@@ -28,7 +28,9 @@ import Animated, {
 import { StatusBar } from "expo-status-bar";
 import { completeOnboarding } from "../lib/utils/onboarding";
 import { useTranslation } from "../lib/hooks/useTranslation";
+import { logger } from "@/lib/utils/logger";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScreenBackground } from "@/components/ScreenBackground";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -208,7 +210,7 @@ const Pagination = ({
 };
 
 export default function OnboardingScreen() {
-  console.log("[Onboarding] Screen rendering");
+  logger.debug("[Onboarding] Screen rendering");
   const router = useRouter();
   const { t, currentLanguage } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -265,7 +267,7 @@ export default function OnboardingScreen() {
   const isLastSlide = currentIndex === ONBOARDING_SLIDES.length - 1;
 
   return (
-    <View style={[styles.container, { paddingBottom: bottomInset }]}>
+    <ScreenBackground style={{ paddingBottom: bottomInset }}>
       <StatusBar style="dark" />
 
       {/* Skip Button */}
@@ -307,7 +309,7 @@ export default function OnboardingScreen() {
           color="#FFFFFF"
         />
       </TouchableOpacity>
-    </View>
+    </ScreenBackground>
   );
 }
 

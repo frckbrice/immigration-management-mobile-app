@@ -326,7 +326,7 @@ class ChatService {
       };
       return metadata;
     } catch (error) {
-      logger.error("Failed to get chat metadata", error);
+      logger.error("Failed to get chat metadata", { roomId, error });
       return null;
     }
   }
@@ -339,6 +339,7 @@ class ChatService {
   async loadConversations(userId: string): Promise<Conversation[]> {
     try {
       if (!userId) {
+        logger.warn("loadConversations:missing-userId");
         return [];
       }
 
@@ -433,15 +434,11 @@ class ChatService {
       return () => {};
     }
 
-    logger.info("Subscribing to conversation summaries", {
-      userId,
-      authUid: currentUser.uid,
-      matches: currentUser.uid === userId,
-    });
-
     const userChatsRef = ref(db, `userChats/${userId}`);
 
-    const listener = onValue(
+    let didLogPermissionDenied = false;
+
+    const unsubscribe = onValue(
       userChatsRef,
       async () => {
         try {
@@ -456,38 +453,42 @@ class ChatService {
         }
       },
       (error: any) => {
-        // Handle permission errors gracefully
-        const errorCode = error?.code || "";
-        const errorMessage = error?.message || "";
-
-        if (
+        const errorCode = String(error?.code || "");
+        const errorMessage = String(error?.message || "");
+        const isPermissionDenied =
           errorCode === "PERMISSION_DENIED" ||
-          errorMessage.includes("permission_denied")
-        ) {
-          logger.error("Conversation subscription permission denied", {
-            userId,
-            authUid: currentUser?.uid,
-            errorCode,
-            errorMessage,
-            troubleshooting: {
-              check1: "Verify userId matches auth.uid",
-              check2: "Verify Firebase security rules allow read access",
-              check3: "Verify user is authenticated",
-              check4: "Check Firebase Console > Realtime Database > Rules",
-            },
-          });
-          // Call callback with empty array to prevent UI from breaking
+          errorMessage.includes("permission_denied");
+
+        // During logout (or token refresh), it's normal to briefly receive PERMISSION_DENIED
+        // from any live RTDB listener. Treat this as best-effort and stop spamming logs.
+        if (isPermissionDenied) {
+          const authUid = auth.currentUser?.uid;
+          if (!didLogPermissionDenied && __DEV__) {
+            didLogPermissionDenied = true;
+            logger.warn("Conversation subscription permission denied (expected on logout)", {
+              userId,
+              authUid,
+            });
+          }
           callback([]);
-        } else {
-          logger.error("Conversation subscription error", { userId, error });
-          // On other errors, still provide empty array to prevent crashes
-          callback([]);
+          // If we are no longer authenticated for this path, detach the listener.
+          if (!authUid || authUid !== userId) {
+            try {
+              unsubscribe();
+            } catch {
+              // ignore
+            }
+          }
+          return;
         }
+
+        logger.error("Conversation subscription error", { userId, error });
+        callback([]);
       },
     );
 
     return () => {
-      off(userChatsRef, "value", listener);
+      unsubscribe();
     };
   }
 
@@ -665,17 +666,34 @@ class ChatService {
         // Update userChats index for both participants
         const { agentId: metadataAgentId, clientId: metadataClientId } =
           existingMetadata.val().participants;
-        if (metadataAgentId && metadataClientId) {
-          await Promise.all([
-            update(ref(db, `userChats/${metadataAgentId}/${chatRoomId}`), {
+        // IMPORTANT (rules): clients may only write to userChats/{auth.uid}/...
+        // So we update the sender's index, and attempt the other side best-effort
+        // (but never fail message sending if that write is blocked).
+        try {
+          await update(ref(db, `userChats/${senderId}/${chatRoomId}`), {
+            lastMessage: message.substring(0, 100),
+            lastMessageTime: timestamp,
+          });
+        } catch (indexError: any) {
+          logger.warn("[Chat] Failed to update sender userChats index (non-fatal)", {
+            error: indexError?.message || String(indexError),
+            senderId: senderId?.substring?.(0, 8) || senderId,
+            chatRoomId,
+          });
+        }
+
+        // Best-effort attempt to update the other participant (may be denied by rules).
+        const otherUserId =
+          senderId === metadataAgentId ? metadataClientId : metadataAgentId;
+        if (otherUserId) {
+          try {
+            await update(ref(db, `userChats/${otherUserId}/${chatRoomId}`), {
               lastMessage: message.substring(0, 100),
               lastMessageTime: timestamp,
-            }),
-            update(ref(db, `userChats/${metadataClientId}/${chatRoomId}`), {
-              lastMessage: message.substring(0, 100),
-              lastMessageTime: timestamp,
-            }),
-          ]);
+            });
+          } catch {
+            // Expected in most setups (security rules). Server should handle this if needed.
+          }
         }
       }
 
@@ -720,10 +738,6 @@ class ChatService {
 
         // Only process messages newer than last known timestamp (if provided)
         if (lastKnownTimestamp && timestamp < lastKnownTimestamp) {
-          logger.debug(
-            "\n\n\n [Chat Service] Skipping message - timestamp is older than last known timestamp",
-            { timestamp, lastKnownTimestamp },
-          );
           return;
         }
 
@@ -772,12 +786,6 @@ class ChatService {
         return { roomId: null, messages: [], hasMore: false, totalCount: 0 };
       }
 
-      logger.info("loadInitialMessages from Firebase", {
-        caseId,
-        clientId,
-        agentId,
-      });
-
       // Determine existing room ID (prefer client-agent pair, then derived, fallback to caseId)
       let resolvedRoomId: string | null = null;
 
@@ -803,18 +811,12 @@ class ChatService {
             clientId,
             agentId,
           );
-          logger.debug("\n\n\n [Chat Service] resolvedFromCase", {
-            resolvedFromCase,
-          });
           if (resolvedFromCase) {
             const derivedMetadataRef = ref(
               db,
               `chats/${resolvedFromCase}/metadata`,
             );
             const derivedMetadataSnap = await get(derivedMetadataRef);
-            logger.debug("\n\n\n [Chat Service] derivedMetadataSnap", {
-              derivedMetadataSnap,
-            });
             if (derivedMetadataSnap.exists()) {
               resolvedRoomId = resolvedFromCase;
             } else {
@@ -823,9 +825,6 @@ class ChatService {
                 `chats/${resolvedFromCase}/messages`,
               );
               const derivedMessagesSnap = await get(derivedMessagesRef);
-              logger.debug("\n\n\n [Chat Service] derivedMessagesSnap", {
-                derivedMessagesSnap,
-              });
               if (derivedMessagesSnap.exists()) {
                 resolvedRoomId = resolvedFromCase;
               }
@@ -838,30 +837,17 @@ class ChatService {
         const legacyMetadataRef = ref(db, `chats/${caseId}/metadata`);
         const legacyMetadataSnap = await get(legacyMetadataRef);
         if (legacyMetadataSnap.exists()) {
-          logger.debug("\n\n\n [Chat Service] legacyMetadataSnap exists", {
-            legacyMetadataSnap,
-          });
           resolvedRoomId = caseId;
         } else {
           const legacyMessagesRef = ref(db, `chats/${caseId}/messages`);
           const legacyMessagesSnap = await get(legacyMessagesRef);
-          logger.debug("\n\n\n [Chat Service] legacyMessagesSnap", {
-            legacyMessagesSnap,
-          });
           if (legacyMessagesSnap.exists()) {
-            logger.debug("\n\n\n [Chat Service] legacyMessagesSnap exists", {
-              legacyMessagesSnap,
-            });
             resolvedRoomId = caseId;
           }
         }
       }
 
       if (!resolvedRoomId) {
-        logger.info(
-          "\n\n\n [Chat Service] No existing chat room found for case",
-          { caseId },
-        );
         return {
           roomId: null,
           messages: [],
@@ -872,23 +858,9 @@ class ChatService {
 
       const result = await this.fetchMessagesForRoom(resolvedRoomId, 50);
 
-      logger.info(
-        "\n\n\n [Chat Service] Initial messages loaded from Firebase",
-        {
-          caseId,
-          resolvedRoomId,
-          count: result.messages.length,
-          hasMore: result.hasMore,
-          totalCount: result.totalCount,
-        },
-      );
-
       return result;
     } catch (error) {
-      logger.error(
-        "\n\n\n [Chat Service] Error loading initial messages",
-        error,
-      );
+      logger.error("Error loading initial messages", error);
       return { roomId: null, messages: [], hasMore: false, totalCount: 0 };
     }
   }
@@ -922,10 +894,11 @@ class ChatService {
         );
         snapshot = await get(messagesQuery);
       } catch (queryError: any) {
-        logger.warn(
-          "\n\n\n [Chat Service] Ordered query failed, falling back to full load",
-          { caseId: roomId, resolvedRoomId: roomId, error: queryError.message },
-        );
+        logger.warn("Ordered query failed, falling back to full load", {
+          caseId: roomId,
+          resolvedRoomId: roomId,
+          error: queryError.message,
+        });
         snapshot = await get(messagesRef);
       }
 
@@ -961,18 +934,12 @@ class ChatService {
       const resultMessages = filtered.slice(-limit);
       const hasMore = filtered.length >= limit;
 
-      logger.info("\n\n\n [Chat Service] Older messages loaded from Firebase", {
-        roomId,
-        count: resultMessages.length,
-        hasMore,
-      });
-
       return {
         messages: resultMessages,
         hasMore,
       };
     } catch (error) {
-      logger.error("\n\n\n [Chat Service] Error loading older messages", error);
+      logger.error("Error loading older messages", error);
       return { messages: [], hasMore: false };
     }
   }
@@ -992,9 +959,6 @@ class ChatService {
       const snapshot = await get(messagesRef);
 
       if (!snapshot.exists()) {
-        logger.info("\n\n\n [Chat Service] No messages found to mark as read", {
-          roomId,
-        });
         return;
       }
 
@@ -1024,25 +988,16 @@ class ChatService {
         await update(userChatRef, { unreadCount: 0 });
       } catch (updateError: any) {
         if (updateError?.code !== "PERMISSION_DENIED") {
-          logger.warn(
-            "\n\n\n [Chat Service] Failed to reset unread count in userChats",
-            {
-              roomId,
-              userId,
-              error: updateError?.message,
-            },
-          );
+          logger.warn("Failed to reset unread count in userChats", {
+            roomId,
+            userId,
+            error: updateError?.message,
+          });
         }
       }
-
-      logger.info("\n\n\n [Chat Service] Messages marked as read", {
-        roomId,
-        userId,
-        count: updatePromises.length,
-      });
     } catch (error) {
       logger.error(
-        `\n\n\n [Chat Service] Failed to mark messages as read (roomId=${roomId}, userId=${userId})`,
+        `Failed to mark messages as read (roomId=${roomId}, userId=${userId})`,
         error,
       );
     }
@@ -1051,12 +1006,7 @@ class ChatService {
   // Mark chat room as read
   async markChatRoomAsRead(roomId: string, userId: string): Promise<boolean> {
     try {
-      logger.info("\n\n\n [Chat Service] Marking chat room as read", {
-        roomId,
-        userId,
-      });
       await this.markMessagesAsRead(roomId, userId);
-      logger.info("Chat room marked as read successfully", { roomId, userId });
       return true;
     } catch (error) {
       logger.error("Error marking chat room as read", error);

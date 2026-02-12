@@ -148,15 +148,12 @@ export const useAuthStore = create<AuthState>()(
           if (userId) {
             try {
               const { useCasesStore } = await import("../cases/casesStore");
-              const { useNotificationsStore } = await import(
-                "../notifications/notificationsStore"
-              );
-              const { useSubscriptionStore } = await import(
-                "../subscription/subscriptionStore"
-              );
-              const { useDocumentsStore } = await import(
-                "../documents/documentsStore"
-              );
+              const { useNotificationsStore } =
+                await import("../notifications/notificationsStore");
+              const { useSubscriptionStore } =
+                await import("../subscription/subscriptionStore");
+              const { useDocumentsStore } =
+                await import("../documents/documentsStore");
 
               // Clear all caches for this user
               await Promise.all([
@@ -232,9 +229,8 @@ export const useAuthStore = create<AuthState>()(
 
       unregisterPushToken: async () => {
         try {
-          const { unregisterPushTokenWithBackend } = await import(
-            "../../lib/services/pushNotifications"
-          );
+          const { unregisterPushTokenWithBackend } =
+            await import("../../lib/services/pushNotifications");
           const { pushTokenPlatform, pushTokenDeviceId } = get();
           await unregisterPushTokenWithBackend(
             pushTokenPlatform || undefined,

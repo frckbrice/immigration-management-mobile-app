@@ -16,6 +16,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { useAppTheme } from "@/lib/hooks/useAppTheme";
 import { withOpacity } from "@/styles/theme";
+import { useTranslation } from "@/lib/hooks/useTranslation";
+import { sanitizeUserFacingMessage } from "@/lib/utils/sanitizeError";
 
 type ToastType = "info" | "success" | "error";
 type ToastDismiss = () => void;
@@ -53,6 +55,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const { t } = useTranslation();
 
   const finalizeRemove = useCallback((id: string) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
@@ -74,9 +77,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
       duration = TOAST_DURATION_DEFAULT,
     }: ToastOptions): ToastDismiss => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const safeMessage = sanitizeUserFacingMessage(message, t("errors.generic"));
       setToasts((prev) => [
         ...prev,
-        { id, title, message, type, duration, exiting: false },
+        { id, title, message: safeMessage, type, duration, exiting: false },
       ]);
 
       const timeout = setTimeout(() => {
@@ -88,7 +92,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
         markExiting(id);
       };
     },
-    [markExiting],
+    [markExiting, t],
   );
 
   const value = useMemo(() => ({ showToast }), [showToast]);

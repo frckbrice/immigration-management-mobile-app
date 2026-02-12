@@ -26,7 +26,8 @@
     "ok": "OK",
     "unknownDate": "Date inconnue",
     "unknownError": "Erreur inconnue",
-    "now": "Maintenant"
+    "now": "Maintenant",
+    "tryAgain": "Réessayer"
   },
   "email": {
     "detailTitle": "Courriel",
@@ -68,6 +69,10 @@
     "confirmPassword": "Confirmer le mot de passe",
     "acceptTerms": "J'accepte les Conditions d'utilisation",
     "acceptPrivacy": "J'accepte la Politique de confidentialité",
+    "acceptGdpr": "J'accepte la Politique de confidentialité (RGPD) et je consens au traitement de mes données.",
+    "invalidCredentials": "Email ou mot de passe incorrect.",
+    "accountDisabled": "Ce compte a été désactivé.",
+    "tooManyAttempts": "Trop de tentatives. Veuillez réessayer plus tard.",
     "registrationSuccess": "Inscription réussie",
     "checkEmail": "Veuillez vérifier votre boîte de réception pour vérifier votre email avant de vous connecter.",
     "passwordResetSent": "Réinitialisation du mot de passe envoyée",
@@ -480,12 +485,29 @@
     "composeNoCasesDescription": "Lorsqu'un conseiller sera assigné à l'un de vos dossiers, vous pourrez démarrer un courriel directement ici.",
     "composeGoToCases": "Voir mes dossiers"
   },
+  "video": {
+    "incomingVoiceCall": "Appel Vocal Sortant",
+    "incomingVideo": "Appel vidéo entrant",
+    "outgoingVideo": "Appel vidéo sortant",
+    "error": "Erreur",
+    "initializing": "lancement de la video",
+    "loading": "Chargement...",
+    "connecting": "connexion ...",
+    "trialExpired": "Votre période d’essai de 30 jours est expirée.\nMettez à niveau votre compte pour continuer à utiliser le service.",
+    "sdkMissingTitle": "L’appel vidéo n’est pas disponible dans cette version.",
+    "sdkMissingSubtitle": "Installez le SDK ZegoCloud RN ou contactez le support.",
+    "videoCallUnavailable": "L'appel vidéo est temporairement indisponible. Veuillez réessayer plus tard ou contacter le support.",
+    "voiceCallUnavailable": "L'appel vocal est temporairement indisponible. Veuillez réessayer plus tard ou contacter le support.",
+    "videoCallUnableToStart": "Impossible de démarrer l'appel vidéo. Veuillez réessayer plus tard.",
+    "voiceCallUnableToStart": "Impossible de démarrer l'appel vocal. Veuillez réessayer plus tard."
+  },
   "chat": {
     "title": "Chat",
     "typeMessage": "Tapez un message...",
     "send": "Envoyer",
     "online": "En ligne",
     "offline": "Hors ligne",
+    "away": "Absent",
     "typing": "en train de taper...",
     "noMessages": "Aucun message pour le moment",
     "loadMore": "Charger plus",
@@ -662,7 +684,7 @@
     "invalidEmail": "Veuillez entrer une adresse email valide",
     "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
     "passwordsDontMatch": "Les mots de passe ne correspondent pas",
-    "acceptTerms": "Vous devez accepter les Conditions d'utilisation et la Politique de confidentialité"
+    "acceptTerms": "Vous devez accepter la Politique de confidentialité (RGPD)"
   },
   "modals": {
     "standardModal": "Modal standard",

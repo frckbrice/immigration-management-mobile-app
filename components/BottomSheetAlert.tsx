@@ -6,7 +6,13 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+} from "react-native";
 import {
   BottomSheetBackdrop,
   BottomSheetModal,
@@ -18,6 +24,9 @@ import { useAppTheme, useThemeColors } from "@/lib/hooks/useAppTheme";
 import { useTranslation } from "@/lib/hooks/useTranslation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconSymbol } from "./IconSymbol";
+import { sanitizeUserFacingMessage } from "@/lib/utils/sanitizeError";
+import { logger } from "@/lib/utils/logger";
+import { withOpacity } from "@/styles/theme";
 
 export type BottomSheetAlertAction = {
   text: string;
@@ -83,20 +92,25 @@ export const BottomSheetAlertProvider: React.FC<{
     try {
       sheetRef.current?.dismiss();
     } catch (error) {
-      console.warn("Failed to dismiss bottom sheet:", error);
+      logger.warn("Failed to dismiss bottom sheet", error);
     }
     setContent(null);
   }, []);
 
   const showAlert = useCallback(
     (opts: BottomSheetAlertOptions) => {
+      const fallback = t("errors.generic");
       const normalized: BottomSheetAlertOptions = {
         title: opts.title,
-        message: opts.message,
+        message: sanitizeUserFacingMessage(opts.message, fallback),
         actions:
           opts.actions && opts.actions.length > 0
-            ? opts.actions
-            : [{ text: t("common.close") }],
+            ? opts.actions.map((action) => ({
+              ...action,
+              // If a caller didn't specify a variant, keep it styled but neutral.
+              variant: action.variant ?? "secondary",
+            }))
+            : [{ text: t("common.close"), variant: "primary" }],
         icon: opts.icon,
         iconColor: opts.iconColor,
         type: opts.type,
@@ -158,10 +172,10 @@ export const BottomSheetAlertProvider: React.FC<{
           enableDynamicSizing={false}
           backdropComponent={content ? backdrop : undefined}
           handleIndicatorStyle={{
-            backgroundColor: theme.dark ? "#666" : "#999",
+            backgroundColor: withOpacity(colors.text, theme.dark ? 0.35 : 0.2),
           }}
           backgroundStyle={{
-            backgroundColor: theme.dark ? "#1C1C1E" : "#FFFFFF",
+            backgroundColor: theme.dark ? "#1f2937" : "#FFFFFF",
             borderTopLeftRadius: 20,
             borderTopRightRadius: 20,
           }}
@@ -177,12 +191,17 @@ export const BottomSheetAlertProvider: React.FC<{
           <BottomSheetView
             style={{
               paddingBottom: bottomPadding,
-              backgroundColor: theme.dark ? "#1C1C1E" : "#FFFFFF",
+              backgroundColor: theme.dark ? "#1f2937" : "#FFFFFF",
             }}
           >
             {content && (
               <View
-                style={[styles.container, { backgroundColor: "transparent" }]}
+                style={[
+                  styles.container,
+                  {
+                    backgroundColor: theme.dark ? "#1f2937" : "#FFFFFF",
+                  },
+                ]}
               >
                 {/* Icon Container */}
                 {(content.icon || content.type) && (
@@ -290,7 +309,7 @@ export const BottomSheetAlertProvider: React.FC<{
                 {content.actions && content.actions.length > 0 && (
                   <View style={styles.actionsContainer}>
                     {content.actions.map((action, idx) => (
-                      <Pressable
+                      <TouchableOpacity
                         key={`${action.text}-${idx}`}
                         onPress={() => {
                           hideAlert();
@@ -299,6 +318,7 @@ export const BottomSheetAlertProvider: React.FC<{
                             action.onPress?.();
                           }, 100);
                         }}
+                        activeOpacity={0.85}
                         style={[
                           styles.actionButton,
                           action.variant === "primary" && {
@@ -324,7 +344,6 @@ export const BottomSheetAlertProvider: React.FC<{
                         <Text
                           style={[
                             styles.actionText,
-                            !action.variant && { color: colors.primary },
                             action.variant === "primary" && {
                               color: "#FFFFFF",
                             },
@@ -338,7 +357,7 @@ export const BottomSheetAlertProvider: React.FC<{
                         >
                           {action.text}
                         </Text>
-                      </Pressable>
+                      </TouchableOpacity>
                     ))}
                   </View>
                 )}

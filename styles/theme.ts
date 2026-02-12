@@ -55,7 +55,8 @@ export const palette = {
   primaryLight: "#44A3FF",
 
   // Backgrounds - Clean & Modern
-  background: "#FFFFFF",
+  // Slightly softer than pure white for a more premium light-mode feel.
+  background: "#FBFCFF",
   backgroundDark: "#000000",
   backgroundMutedLight: "#F0F2F5",
   backgroundMutedDark: "#18191A",

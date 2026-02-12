@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import {
   ScrollView,
-  Pressable,
+  TouchableOpacity,
   StyleSheet,
   View,
   Text,
@@ -30,6 +30,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useTranslation } from "@/lib/hooks/useTranslation";
 import { useBottomSheetAlert } from "@/components/BottomSheetAlert";
 import FormInput from "@/components/FormInput";
+import { ScreenBackground } from "@/components/ScreenBackground";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 
 export default function RegisterScreen() {
   const theme = useTheme();
@@ -46,8 +48,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [acceptTerms, setAcceptTerms] = useState(false);
-  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
+  const [acceptGdpr, setAcceptGdpr] = useState(false);
 
   const validate = (): string | null => {
     if (!firstName.trim() || !lastName.trim()) return t("validation.required");
@@ -56,7 +57,7 @@ export default function RegisterScreen() {
       return t("validation.invalidEmail");
     if (password.length < 8) return t("validation.passwordTooShort");
     if (password !== confirmPassword) return t("validation.passwordsDontMatch");
-    if (!acceptTerms || !acceptPrivacy) return t("validation.acceptTerms");
+    if (!acceptGdpr) return t("validation.acceptTerms");
     return null;
   };
 
@@ -88,6 +89,7 @@ export default function RegisterScreen() {
         }
 
         const consent = {
+          // Keep both keys for compatibility, but gate them behind a single GDPR consent.
           acceptedTermsAt: Date.now(),
           acceptedPrivacyAt: Date.now(),
           version: "1.0",
@@ -100,7 +102,7 @@ export default function RegisterScreen() {
       }
     } catch (error: any) {
       logger.error("Registration error", error);
-      const message = error?.message || t("errors.generic");
+      const message = getUserFriendlyErrorMessage(error, t);
       showAlert({ title: t("common.error"), message });
     } finally {
       setIsLoading(false);
@@ -110,29 +112,24 @@ export default function RegisterScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <SafeAreaView
-        style={[
-          styles.container,
-          { backgroundColor: theme.dark ? "#1f2937" : theme.colors.background },
-        ]}
-        edges={["top"]}
-      >
-        <KeyboardAvoidingView
-          style={styles.keyboardView}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
-        >
-          <ScrollView
-            ref={scrollViewRef}
-            style={styles.scrollView}
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom, 150) },
-            ]}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            showsVerticalScrollIndicator={false}
+      <ScreenBackground>
+        <SafeAreaView style={styles.container} edges={["top"]}>
+          <KeyboardAvoidingView
+            style={styles.keyboardView}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
           >
+            <ScrollView
+              ref={scrollViewRef}
+              style={styles.scrollView}
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingBottom: Math.max(insets.bottom, 150) },
+              ]}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+            >
             {/* Logo - Matching onboarding design */}
             <View style={styles.logoContainer}>
               <View style={styles.logoIconContainer}>
@@ -221,35 +218,33 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.consentRow}>
-              <Text style={[styles.consentText, { color: theme.colors.text }]}>
-                {t("auth.acceptTerms")}
+                <Text
+                  style={[
+                    styles.consentText,
+                    { color: theme.colors.text },
+                  ]}
+                >
+                  {t("auth.acceptGdpr", {
+                    defaultValue:
+                      "I agree to the Privacy Policy (GDPR) and consent to the processing of my data.",
+                  })}
               </Text>
               <Switch
-                value={acceptTerms}
-                onValueChange={setAcceptTerms}
-                trackColor={{ false: "#767577", true: "#2196F3" }}
-                thumbColor="#fff"
-              />
-            </View>
-            <View style={styles.consentRow}>
-              <Text style={[styles.consentText, { color: theme.colors.text }]}>
-                {t("auth.acceptPrivacy")}
-              </Text>
-              <Switch
-                value={acceptPrivacy}
-                onValueChange={setAcceptPrivacy}
+                  value={acceptGdpr}
+                  onValueChange={setAcceptGdpr}
                 trackColor={{ false: "#767577", true: "#2196F3" }}
                 thumbColor="#fff"
               />
             </View>
 
-            <Pressable
+              <TouchableOpacity
               style={[
                 styles.registerButton,
                 isLoading && styles.registerButtonDisabled,
               ]}
               onPress={handleRegister}
               disabled={isLoading}
+                activeOpacity={0.9}
             >
               {isLoading ? (
                 <ActivityIndicator color="#fff" />
@@ -258,7 +253,7 @@ export default function RegisterScreen() {
                   {t("auth.createAccount")}
                 </Text>
               )}
-            </Pressable>
+              </TouchableOpacity>
 
             <View style={styles.footerRow}>
               <Text
@@ -269,13 +264,17 @@ export default function RegisterScreen() {
               >
                 {t("auth.alreadyHaveAccount")}
               </Text>
-              <Pressable onPress={() => router.replace("/login")}>
+                <TouchableOpacity
+                  onPress={() => router.replace("/login")}
+                  activeOpacity={0.85}
+                >
                 <Text style={styles.footerLink}> {t("auth.signIn")}</Text>
-              </Pressable>
+                </TouchableOpacity>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </ScreenBackground>
     </>
   );
 }
@@ -321,7 +320,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginTop: 8,
   },
-  consentText: { fontSize: 14, fontWeight: "500" },
+  consentText: { fontSize: 14, fontWeight: "500", flex: 1, flexShrink: 1, marginRight: 12 },
   registerButton: {
     backgroundColor: "#2196F3",
     borderRadius: 12,

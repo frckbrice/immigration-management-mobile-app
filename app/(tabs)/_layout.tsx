@@ -5,12 +5,15 @@ import {
   StyleSheet,
   View,
   Text,
-  Pressable,
+  TouchableOpacity,
   type ViewStyle,
 } from "react-native";
 import { Tabs } from "expo-router";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import FloatingTabBar, { TabBarItem } from "@/components/FloatingTabBar";
 import { IconSymbol } from "@/components/IconSymbol";
 import { useAppTheme } from "@/lib/hooks/useAppTheme";
@@ -22,6 +25,9 @@ export default function TabLayout() {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const colors = theme.colors;
+  const insets = useSafeAreaInsets();
+  const TAB_BAR_HEIGHT = 78;
+  const sceneBottomPadding = TAB_BAR_HEIGHT + insets.bottom + 12;
 
   const TAB_ITEMS: TabBarItem[] = useMemo(
     () => [
@@ -73,7 +79,6 @@ export default function TabLayout() {
   const tabBadges = useMemo<Record<string, number>>(
     () => ({
       messages: totalUnreadMessages,
-      messages: totalUnreadMessages,
       "/(tabs)/messages": totalUnreadMessages,
     }),
     [totalUnreadMessages],
@@ -85,7 +90,7 @@ export default function TabLayout() {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: withOpacity(colors.text, theme.dark ? 0.25 : 0.1),
       paddingHorizontal: 12,
-      paddingVertical: 10,
+      // paddingVertical: 10,
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
@@ -95,29 +100,31 @@ export default function TabLayout() {
       shadowOffset: { width: 0, height: 12 },
     };
 
-    if (Platform.OS === "ios") {
-      base.backgroundColor = theme.dark
-        ? "rgba(17, 24, 39, 0.42)"
-        : "rgba(255, 255, 255, 0.42)";
-    } else if (Platform.OS === "android") {
-      base.backgroundColor = theme.dark
-        ? "rgba(17, 24, 39, 0.6)"
-        : "rgba(255, 255, 255, 0.6)";
+    base.backgroundColor = theme.dark ? colors.surfaceElevated : colors.surface;
+    if (Platform.OS === "android") {
       base.elevation = 12;
-    } else {
-      base.backgroundColor = theme.dark
-        ? "rgba(17, 24, 39, 0.4)"
-        : "rgba(255, 255, 255, 0.4)";
     }
 
     return base;
-  }, [colors.backdrop, colors.text, theme.dark]);
+  }, [
+    colors.backdrop,
+    colors.surface,
+    colors.surfaceElevated,
+    colors.text,
+    theme.dark,
+  ]);
 
   const renderCustomTabBar = useCallback(
     (props: BottomTabBarProps, focusedRouteName: string) => (
       <SafeAreaView
         edges={["bottom"]}
-        style={styles.customTabSafeArea}
+        style={[
+          styles.customTabSafeArea,
+          {
+            // backgroundColor: theme.dark ? colors.surfaceElevated : colors.surface,
+            // paddingBottom: insets.bottom,
+          },
+        ]}
         pointerEvents="box-none"
       >
         <View style={[styles.customTabWrapper, elevatedWrapperStyle]}>
@@ -126,7 +133,7 @@ export default function TabLayout() {
             const badgeKey = tab.routeName ?? tab.name ?? tab.route;
             const badgeCount = badgeKey ? (tabBadges[badgeKey] ?? 0) : 0;
             return (
-              <Pressable
+              <TouchableOpacity
                 key={tab.route}
                 style={[
                   styles.customTabItem,
@@ -141,6 +148,7 @@ export default function TabLayout() {
                 }}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
+                activeOpacity={0.85}
               >
                 <View style={styles.iconWrapper}>
                   <IconSymbol
@@ -164,13 +172,23 @@ export default function TabLayout() {
                 >
                   {tab.label}
                 </Text>
-              </Pressable>
+              </TouchableOpacity>
             );
           })}
         </View>
       </SafeAreaView>
     ),
-    [colors.muted, colors.primary, elevatedWrapperStyle, tabBadges, TAB_ITEMS],
+    [
+      colors.muted,
+      colors.primary,
+      colors.surface,
+      colors.surfaceElevated,
+      elevatedWrapperStyle,
+      insets.bottom,
+      tabBadges,
+      TAB_ITEMS,
+      theme.dark,
+    ],
   );
 
   const renderTabBar = useCallback(
@@ -209,6 +227,11 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      // @ts-expect-error sceneContainerStyle is supported by the navigator but missing in Expo Router's type
+      sceneContainerStyle={{
+        paddingBottom: sceneBottomPadding,
+        backgroundColor: "transparent",
+      }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
@@ -321,7 +344,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: "center",
-    paddingBottom: Platform.OS === "android" ? 4 : 0,
+    paddingBottom: 0,
   },
   customTabWrapper: {
     width: Dimensions.get("window").width - 32,

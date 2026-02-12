@@ -20,6 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useScrollContext } from "@/contexts/ScrollContext";
+import { logger } from "@/lib/utils/logger";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -62,14 +63,12 @@ export default function FloatingTabBar({
   // Get scroll context to determine visibility
   const { shouldShowTabBar, isScrollingDown, isAtBottom } = useScrollContext();
 
-  console.log("[TabBar] Current pathname:", pathname);
-  console.log("[TabBar] Should show:", shouldShowTabBar);
-  console.log(
-    "[TabBar] isScrollingDown:",
+  logger.debug("[TabBar] TabBar state", {
+    pathname,
+    shouldShowTabBar,
     isScrollingDown,
-    "isAtBottom:",
     isAtBottom,
-  );
+  });
 
   // Improved active tab detection with better path matching
   const activeTabIndex = React.useMemo(() => {
@@ -181,44 +180,24 @@ export default function FloatingTabBar({
     };
   });
 
-  const activeTab = tabs[activeTabIndex];
-  const isTransparentTabActive = React.useMemo(() => {
-    if (!activeTab) return false;
-    const normalizedRoute = normalizeRoute(activeTab.route);
-    return (
-      normalizedRoute.endsWith("/(home)") ||
-      normalizedRoute.includes("(home)") ||
-      normalizedRoute.endsWith("/profile") ||
-      normalizedRoute.includes("/profile")
-    );
-  }, [activeTab]);
+  const tabBarBackground = theme.dark
+    ? "rgba(28, 28, 30, 0.98)"
+    : "rgba(255, 255, 255, 0.98)";
 
-  // Dynamic styles based on theme
+  // Dynamic styles based on theme with non-transparent backgrounds
   const dynamicStyles = {
     blurContainer: {
       ...styles.blurContainer,
       ...Platform.select({
         ios: {
-          backgroundColor: isTransparentTabActive
-            ? "transparent"
-            : theme.dark
-              ? "rgba(28, 28, 30, 0.8)"
-              : "rgba(255, 255, 255, 0.8)",
+          backgroundColor: tabBarBackground,
         },
         android: {
-          backgroundColor: isTransparentTabActive
-            ? "transparent"
-            : theme.dark
-              ? "rgba(28, 28, 30, 0.95)"
-              : "rgba(255, 255, 255, 0.95)",
+          backgroundColor: tabBarBackground,
           elevation: 8,
         },
         web: {
-          backgroundColor: isTransparentTabActive
-            ? "transparent"
-            : theme.dark
-              ? "rgba(28, 28, 30, 0.95)"
-              : "rgba(255, 255, 255, 0.95)",
+          backgroundColor: tabBarBackground,
           backdropFilter: "blur(10px)",
           boxShadow: theme.dark
             ? "0 8px 32px rgba(0, 0, 0, 0.4)"
@@ -228,15 +207,7 @@ export default function FloatingTabBar({
     },
     background: {
       ...styles.background,
-      backgroundColor: isTransparentTabActive
-        ? "transparent"
-        : theme.dark
-          ? Platform.OS === "ios"
-            ? "transparent"
-            : "rgba(28, 28, 30, 0.1)"
-          : Platform.OS === "ios"
-            ? "transparent"
-            : "rgba(255, 255, 255, 0.1)",
+      backgroundColor: tabBarBackground,
     },
     indicator: {
       ...styles.indicator,
@@ -282,14 +253,17 @@ export default function FloatingTabBar({
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: tabBarBackground }]}
+      edges={["bottom", "left", "right"]}
+    >
       <Animated.View
         style={[
           styles.container,
           containerAnimatedStyle,
           {
             width: containerWidth,
-            marginBottom: bottomMargin ?? (Platform.OS === "ios" ? 10 : 20),
+            marginBottom: 0,
           },
         ]}
       >

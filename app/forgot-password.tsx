@@ -21,6 +21,7 @@ import { useBottomSheetAlert } from "@/components/BottomSheetAlert";
 import { apiClient } from "@/lib/api/axios";
 import { logger } from "@/lib/utils/logger";
 import { useTranslation } from "@/lib/hooks/useTranslation";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 
 export default function ForgotPasswordScreen() {
   const theme = useTheme();
@@ -74,23 +75,7 @@ export default function ForgotPasswordScreen() {
       }
     } catch (error: any) {
       logger.error("Password reset error", error);
-      let errorMessage = t("errors.generic");
-
-      if (error.response) {
-        // Backend error response
-        const status = error.response.status;
-        const data = error.response.data;
-
-        if (status === 400) {
-          errorMessage = data.error || t("validation.invalidEmail");
-        } else if (status === 500) {
-          errorMessage = data.error || data.message || t("errors.generic");
-        } else {
-          errorMessage = data.error || errorMessage;
-        }
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
+      const errorMessage = getUserFriendlyErrorMessage(error, t);
 
       showAlert({
         title: t("common.error"),

@@ -14,6 +14,8 @@
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json}\"",
     "type-check": "tsc --noEmit",
+    "test": "jest --watchAll",
+    "test:ci": "jest --ci --coverage --passWithNoTests",
     "build:dev:android": "eas build --profile development --platform android",
     "build:dev:ios": "eas build --profile development --platform ios",
     "build:preview:android": "eas build --profile preview --platform android",
@@ -41,6 +43,8 @@
     "@stripe/stripe-react-native": "^0.50.3",
     "@tanstack/react-query": "^5.90.7",
     "@types/difflib": "^0.2.7",
+    "@zegocloud/zego-uikit-prebuilt-call-rn": "^6.6.2",
+    "@zegocloud/zego-uikit-rn": "^2.19.1",
     "axios": "^1.13.2",
     "decode-uri-component": "^0.4.1",
     "difflib": "^0.2.4",
@@ -77,16 +81,21 @@
     "firebase": "^11.1.0",
     "i18next": "^25.6.0",
     "react": "19.1.0",
+    "react-delegate-component": "^1.0.0",
     "react-dom": "19.1.0",
     "react-i18next": "^16.2.4",
     "react-native": "0.81.5",
     "react-native-css-interop": "^0.1.22",
+    "react-native-device-info": "^15.0.1",
     "react-native-edge-to-edge": "^1.7.0",
+    "react-native-encrypted-storage": "^4.0.3",
     "react-native-gesture-handler": "^2.28.0",
+    "react-native-keep-awake": "4.0.0",
     "react-native-maps": "^1.20.1",
     "react-native-reanimated": "~4.1.0",
-    "react-native-safe-area-context": "^5.4.0",
+    "react-native-safe-area-context": "^5.6.2",
     "react-native-screens": "~4.16.0",
+    "react-native-sound": "^0.13.0",
     "react-native-url-polyfill": "^2.0.0",
     "react-native-web": "~0.21.1",
     "react-native-webview": "^13.15.0",
@@ -95,11 +104,15 @@
     "workbox-cli": "^7.3.0",
     "workbox-precaching": "^7.3.0",
     "workbox-webpack-plugin": "^7.3.0",
+    "zego-express-engine-reactnative": "^3.22.0",
     "zustand": "^5.0.8"
   },
   "devDependencies": {
     "@babel/core": "^7.20.0",
     "@eslint/js": "^9.19.0",
+    "@expo/config-plugins": "^54.0.3",
+    "@testing-library/react-native": "^12.9.0",
+    "@types/jest": "^29.5.14",
     "@types/react": "~19.1.12",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
@@ -109,11 +122,35 @@
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-react": "^7.37.4",
     "globals": "^15.14.0",
+    "babel-jest": "^29.7.0",
+    "jest": "^29.7.0",
+    "jest-expo": "~52.0.3",
+    "prettier": "^3.7.4",
     "typescript": "^5.8.3",
     "webpack-cli": "^6.0.1"
   },
   "resolutions": {
     "@expo/prebuild-config": "latest"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "transform": {
+      "^.+\\.(ts|tsx|js|jsx)$": "babel-jest"
+    },
+    "transformIgnorePatterns": [
+      "node_modules/(?!(?:.pnpm/)?(babel-jest|jest))"
+    ],
+    "testMatch": [
+      "**/__tests__/**/*.(test|spec).(ts|tsx|js|jsx)"
+    ],
+    "collectCoverageFrom": [
+      "lib/**/*.{ts,tsx}",
+      "!**/__tests__/**",
+      "!**/node_modules/**"
+    ],
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/$1"
+    }
   },
   "private": true
 }

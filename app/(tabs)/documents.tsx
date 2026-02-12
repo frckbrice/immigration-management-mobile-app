@@ -52,6 +52,7 @@ import SearchField from "@/components/SearchField";
 import { palette } from "@/styles/colors";
 import { useTemplatesStore } from "@/stores/templates/templatesStore";
 import { useToast } from "@/components/Toast";
+import { sanitizeUserFacingMessage } from "@/lib/utils/sanitizeError";
 
 type DocumentFilter = "all" | "pdf" | "doc" | "image";
 type DocumentStatus = "all" | "pending" | "approved" | "rejected";
@@ -394,23 +395,18 @@ export default function DocumentsScreen() {
     async (template: Template) => {
       try {
         const remoteUrl = templatesService.getTemplateDownloadUrl(template);
-        const canOpen = await Linking.canOpenURL(remoteUrl);
 
-        if (!canOpen) {
-          showAlert({
-            title: t("documents.previewUnavailableTitle", {
-              defaultValue: "Preview unavailable",
-            }),
-            message: t("documents.previewUnavailableMessage", {
-              defaultValue:
-                "We could not open this template. Please download it instead.",
-            }),
-            actions: [{ text: t("common.close"), variant: "primary" }],
-          });
-          return;
-        }
-
-        await Linking.openURL(remoteUrl);
+        // Navigate to in-app preview
+        router.push({
+          pathname: "/documents/preview",
+          params: {
+            uri: remoteUrl,
+            url: remoteUrl,
+            title: template.name || "Template Preview",
+            type: template.fileType,
+            mimeType: template.mimeType,
+          },
+        });
       } catch (error: any) {
         logger.error("Failed to open template preview", error);
         showAlert({
@@ -427,7 +423,7 @@ export default function DocumentsScreen() {
         });
       }
     },
-    [showAlert, t],
+    [router, showAlert, t],
   );
 
   const sanitizeDownloadName = useCallback(
@@ -528,11 +524,12 @@ export default function DocumentsScreen() {
           title: t("documents.downloadFailedTitle", {
             defaultValue: "Download failed",
           }),
-          message:
-            e?.message ||
+          message: sanitizeUserFacingMessage(
+            e?.message,
             t("documents.downloadFailedMessage", {
               defaultValue: "Unable to download this template.",
             }),
+          ),
           actions: [{ text: t("common.close"), variant: "primary" }],
         });
       } finally {
@@ -545,52 +542,42 @@ export default function DocumentsScreen() {
   const handleDownloadOpen = useCallback(
     async (item: DownloadRecord) => {
       try {
-        const candidateUris: string[] = [];
+        // Determine the best URI to use (prefer local, fallback to remote)
+        let previewUri = item.localUri || item.url;
 
-        if (item.localUri) {
-          if (Platform.OS === "android") {
-            try {
-              const contentUri = await FileSystem.getContentUriAsync(
-                item.localUri,
-              );
-              candidateUris.push(contentUri);
-            } catch (uriError) {
-              logger.warn("Failed to resolve content URI for download", {
-                downloadId: item.id,
-                error: uriError,
-              });
-              candidateUris.push(item.localUri);
-            }
-          } else {
-            candidateUris.push(item.localUri);
-          }
+        if (!previewUri) {
+          showAlert({
+            title: t("documents.downloadOpenErrorTitle", {
+              defaultValue: "Unable to open file",
+            }),
+            message: t("documents.downloadOpenErrorMessage", {
+              defaultValue: "This download cannot be opened on your device.",
+            }),
+            actions: [{ text: t("common.close"), variant: "primary" }],
+          });
+          return;
         }
 
-        const remoteUrl = item.url;
-        if (remoteUrl) {
-          candidateUris.push(remoteUrl);
-        }
+        // Use file URI directly - modern viewers can handle file:// URIs
+        // Skip deprecated file existence check - if file doesn't exist, preview will handle the error
+        // This avoids deprecation warnings from getInfoAsync
 
-        for (const uri of candidateUris) {
-          if (!uri) continue;
-          const canOpen = await Linking.canOpenURL(uri);
-          if (canOpen) {
-            await Linking.openURL(uri);
-            return;
-          }
-        }
-
-        showAlert({
-          title: t("documents.downloadOpenErrorTitle", {
-            defaultValue: "Unable to open file",
-          }),
-          message: t("documents.downloadOpenErrorMessage", {
-            defaultValue: "This download cannot be opened on your device.",
-          }),
-          actions: [{ text: t("common.close"), variant: "primary" }],
+        // Navigate to in-app preview
+        router.push({
+          pathname: "/documents/preview",
+          params: {
+            uri: previewUri,
+            url: item.url || previewUri,
+            title: item.name || "Document Preview",
+            type: item.fileType,
+            mimeType: item.mimeType,
+          },
         });
       } catch (error) {
-        logger.error("Failed to open downloaded file", error);
+        logger.error("Failed to open downloaded file", {
+          downloadId: item.id,
+          error,
+        });
         showAlert({
           title: t("documents.downloadOpenErrorTitle", {
             defaultValue: "Unable to open file",
@@ -602,7 +589,7 @@ export default function DocumentsScreen() {
         });
       }
     },
-    [showAlert, t],
+    [router, showAlert, t],
   );
 
   const handleDownloadShare = useCallback(
@@ -1566,17 +1553,14 @@ export default function DocumentsScreen() {
                                 colors.borderStrong,
                                 theme.dark ? 0.35 : 0.16,
                               ),
-                              shadowColor: withOpacity(
-                                colors.text,
-                                theme.dark ? 0.7 : 0.8,
-                              ),
+                              shadowColor: "#00C853",
                               shadowOffset: {
                                 width: 0,
-                                height: theme.dark ? 14 : 8,
+                                height: 4,
                               },
-                              shadowOpacity: theme.dark ? 0.45 : 0.18,
-                              shadowRadius: 24,
-                              elevation: 7,
+                              shadowOpacity: theme.dark ? 0.4 : 0.6,
+                              shadowRadius: 8,
+                              elevation: 6,
                               opacity: isDownloadingTemplate ? 0.85 : 1,
                             },
                           ]}
@@ -1991,11 +1975,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderRadius: 12,
     padding: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
     shadowRadius: 8,
-    elevation: 2,
+    elevation: 6,
   },
   tabButton: {
     flex: 1,
@@ -2064,11 +2048,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
   },
   uploadIcon: {
     width: 56,
@@ -2116,11 +2100,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
   },
   documentIcon: {
     width: 48,
@@ -2171,10 +2155,11 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 18,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    elevation: 4,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
     gap: 18,
   },
   templateHeader: {
@@ -2273,11 +2258,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
   },
   downloadIcon: {
     width: 44,

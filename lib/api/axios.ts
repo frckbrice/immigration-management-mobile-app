@@ -50,23 +50,29 @@ const DEV_API = process.env.EXPO_PUBLIC_API_URL;
 const envSelectedApi = isProduction ? PROD_API || DEV_API : DEV_API || PROD_API;
 
 const candidateApiUrls = [
-  process.env.EXPO_PUBLIC_API_PROD_URL ||
-    "https://immigration-web-app-zeta.vercel.app/api",
-  envSelectedApi,
+  // Prefer env/config (lets you swap between LAN/ngrok without code changes)
+  // envSelectedApi,
   Constants.expoConfig?.extra?.apiUrl,
-  "http://192.168.43.4:3000/api",
-  "http://172.20.10.10:3000/api",
-  "http://localhost:3000/api",
+
+  // Common dev fallbacks
+  // "http://192.168.43.155:3000/api",
+  // "https://fa366dd28443.ngrok-free.app/api",
+  // "http://localhost:3000/api",
+
 ];
 
 const API_BASE_URL =
   candidateApiUrls.find((url) => typeof url === "string" && url.length > 0) ||
-  "http://localhost:3000/api";
+  "https://immigration-web-app-zeta.vercel.app/api";
 
-logger.info("API Client initialized", { baseURL: API_BASE_URL });
+if (__DEV__) {
+  logger.info("API Client initialized", { baseURL: API_BASE_URL });
+  logger.info("production api url: ", envSelectedApi);
+  logger.info("api from next config file: ", Constants.expoConfig?.extra?.apiUrl)
+}
 
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: API_BASE_URL || "https://immigration-web-app-zeta.vercel.app/api",
   timeout: 30000,
   headers: {
     "Content-Type": "application/json",
@@ -493,6 +499,11 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Allow specific calls (e.g. reject/cancel) to suppress error logging for better UX.
+    const suppressErrorLog =
+      (error.config as any)?._suppressErrorLog ||
+      (error.config?.headers as any)?.["X-Ignore-Error-Log"] === "true";
+
     // Log other errors
     const sanitizedError = {
       message: error.message,
@@ -501,7 +512,9 @@ apiClient.interceptors.response.use(
       url: error.config?.url,
     };
 
-    logger.error("API request failed", sanitizedError);
+    if (!suppressErrorLog) {
+      logger.error("API request failed", sanitizedError);
+    }
     return Promise.reject(error);
   },
 );

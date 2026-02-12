@@ -24,6 +24,7 @@ import { useAuthStore } from "@/stores/auth/authStore";
 import { useToast } from "@/components/Toast";
 import { BackButton } from "@/components/BackButton";
 import { logger } from "@/lib/utils/logger";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 
 const PRIORITY_ACCENTS: Record<"LOW" | "NORMAL" | "HIGH" | "URGENT", string> = {
   LOW: "#38bdf8",
@@ -48,12 +49,15 @@ const SERVICE_ICONS: Record<string, string> = {
   PERMANENT_RESIDENCY: "house.fill",
 };
 
-const SERVICE_TYPES = Object.keys(SERVICE_ICONS) as Array<
-  keyof typeof SERVICE_ICONS
->;
-const PRIORITY_TYPES = Object.keys(PRIORITY_ACCENTS) as Array<
-  "LOW" | "NORMAL" | "HIGH" | "URGENT"
->;
+const SERVICE_TYPES = Object.keys(
+  SERVICE_ICONS,
+) as (keyof typeof SERVICE_ICONS)[];
+const PRIORITY_TYPES = Object.keys(PRIORITY_ACCENTS) as (
+  | "LOW"
+  | "NORMAL"
+  | "HIGH"
+  | "URGENT"
+)[];
 
 export default function NewCaseScreen() {
   const theme = useTheme();
@@ -299,7 +303,7 @@ export default function NewCaseScreen() {
 
       // Handle subscription-related errors from backend
       const errorCode = error?.response?.data?.code;
-      const errorMessage = error?.response?.data?.error || error.message;
+      const errorMessage = getUserFriendlyErrorMessage(error, t);
 
       if (
         errorCode === "SUBSCRIPTION_REQUIRED" ||

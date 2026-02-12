@@ -47,6 +47,11 @@ export interface NotificationData {
   documentId?: string;
   messageId?: string;
   url?: string;
+  invitationId?: string;
+  roomId?: string;
+  callMode?: "video" | "audio";
+  fromUserId?: string;
+  fromUserName?: string;
   [key: string]: any;
 }
 
@@ -261,6 +266,24 @@ export const handleNotificationNavigation = async (data: NotificationData) => {
         router.push("/(tabs)/notifications");
         break;
 
+      case "INCOMING_CALL":
+        // For incoming calls, navigate to chat if roomId/caseId is available
+        // The Firebase listener will handle showing the incoming call dialog
+        if (data.roomId || data.caseId) {
+          const chatParams: any = {};
+          if (data.roomId) chatParams.roomId = data.roomId;
+          if (data.caseId) chatParams.caseId = data.caseId;
+          router.push({
+            pathname: "/chat",
+            params: chatParams,
+          });
+        } else {
+          // If no roomId/caseId, just open messages tab
+          // Firebase listener will still show incoming call dialog if call is active
+          router.push("/(tabs)/messages");
+        }
+        break;
+
       default:
         router.push("/(tabs)/(home)");
     }
@@ -308,6 +331,20 @@ export const setupNotificationListeners = (
     async (response) => {
       const data = response.notification.request.content
         .data as NotificationData;
+
+      // For INCOMING_CALL, trigger callback to show dialog
+      // The callback will be handled in _layout.tsx
+      if (data?.type === "INCOMING_CALL" && data?.invitationId) {
+        logger.info("[PushNotifications] INCOMING_CALL notification tapped", {
+          invitationId: data.invitationId,
+        });
+        // The onNotificationReceived callback in _layout.tsx will handle fetching and showing
+        options?.onNotificationReceived?.({
+          notification: response.notification,
+          data,
+        });
+      }
+
       await handleNotificationNavigation(data);
     },
   );

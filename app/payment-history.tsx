@@ -30,6 +30,7 @@ import { paymentsService } from "@/lib/services/paymentsService";
 import type { PaymentRecord, Case } from "@/lib/types";
 import { casesService } from "@/lib/services/casesService";
 import { useTranslation } from "@/lib/hooks/useTranslation";
+import { logger } from "@/lib/utils/logger";
 
 export default function PaymentHistoryScreen() {
   const theme = useTheme();
@@ -108,14 +109,14 @@ export default function PaymentHistoryScreen() {
   }, [user?.uid]);
 
   const openCaseSheet = useCallback(async () => {
-    console.log("[Payments] openCaseSheet tapped", {
+    logger.debug("[Payments] openCaseSheet tapped", {
       existing: caseOptions.length,
     });
     if (!caseOptions.length) {
       try {
         await loadOutstandingCases();
       } catch (error) {
-        console.warn(
+        logger.warn(
           "[Payments] Failed to load cases before presenting sheet",
           error,
         );
@@ -301,7 +302,7 @@ export default function PaymentHistoryScreen() {
                     styles.paymentCard,
                     { backgroundColor: theme.dark ? "#111827" : "#fff" },
                   ]}
-                  onPress={() => console.log("Payment details:", payment.id)}
+                  onPress={() => logger.debug("Payment details", { paymentId: payment.id })}
                 >
                   <View style={styles.paymentHeader}>
                     <View
