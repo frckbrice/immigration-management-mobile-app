@@ -1,5 +1,10 @@
 import React, { useMemo } from "react";
-import { Pressable, StyleProp, StyleSheet, ViewStyle } from "react-native";
+import {
+  TouchableOpacity,
+  StyleProp,
+  StyleSheet,
+  ViewStyle,
+} from "react-native";
 
 import { IconSymbol } from "@/components/IconSymbol";
 import { useAppTheme } from "@/lib/hooks/useAppTheme";
@@ -31,18 +36,19 @@ export const BackButton: React.FC<BackButtonProps> = ({
   );
 
   return (
-    <Pressable
+    <TouchableOpacity
       accessibilityRole="button"
       onPress={onPress}
       hitSlop={hitSlop}
       style={[styles.button, { backgroundColor }, style]}
+      activeOpacity={0.85}
     >
       <IconSymbol
         name="chevron.left"
         size={iconSize}
         color={iconColor ?? colors.text}
       />
-    </Pressable>
+    </TouchableOpacity>
   );
 };
 

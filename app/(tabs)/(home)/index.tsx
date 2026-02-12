@@ -83,9 +83,7 @@ const formatCompactReference = (reference?: string | null) => {
 };
 
 export default function HomeScreen() {
-  if (__DEV__) {
-    console.log("[HomeScreen] Component rendering");
-  }
+  logger.debug("[HomeScreen] Component rendering");
   const theme = useAppTheme();
   const colors = useThemeColors();
   const surfaceCard = theme.dark ? "#111827" : colors.surface;
@@ -654,10 +652,10 @@ export default function HomeScreen() {
   }, [bootstrapData]);
 
   useEffect(() => {
-    if (__DEV__) {
-      console.log("[HomeScreen] Mounted, isAuthenticated:", isAuthenticated);
-      console.log("[HomeScreen] User:", user?.email || "No user");
-    }
+    logger.debug("[HomeScreen] Mounted", {
+      isAuthenticated,
+      userEmail: user?.email || "No user",
+    });
 
     if (!isAuthenticated || !user?.uid) {
       // Clear appointment cache when user logs out

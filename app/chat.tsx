@@ -29,6 +29,7 @@ import { auth } from "@/lib/firebase/config";
 import { casesService } from "@/lib/services/casesService";
 import { logger } from "@/lib/utils/logger";
 import { useTranslation } from "@/lib/hooks/useTranslation";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 import { useBottomSheetAlert } from "@/components/BottomSheetAlert";
 import {
   mergeMessageIntoList,
@@ -1608,7 +1609,7 @@ export default function ChatScreen() {
                       });
                       showAlert({
                         title: t("video.error") || "Call Error",
-                        message: error.message || "Failed to start voice call",
+                        message: getUserFriendlyErrorMessage(error, t),
                         actions: [
                           { text: t("common.close"), variant: "primary" },
                         ],
@@ -1633,7 +1634,7 @@ export default function ChatScreen() {
                       });
                       showAlert({
                         title: t("video.error") || "Call Error",
-                        message: error.message || "Failed to start video call",
+                        message: getUserFriendlyErrorMessage(error, t),
                         actions: [
                           { text: t("common.close"), variant: "primary" },
                         ],
@@ -2216,8 +2217,7 @@ export default function ChatScreen() {
                   logger.error("[Chat] Video call error", { error });
                   showAlert({
                     title: t("video.error") || "Call Error",
-                    message:
-                      error.message || "An error occurred during the call",
+                    message: getUserFriendlyErrorMessage(error, t),
                     actions: [
                       {
                         text: t("common.close"),

@@ -4,10 +4,11 @@ import {
   Text,
   StyleSheet,
   Platform,
-  Pressable,
+  TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   KeyboardAvoidingView,
+  TextInput,
 } from "react-native";
 import {
   SafeAreaView,
@@ -23,9 +24,15 @@ import { BackButton } from "@/components/BackButton";
 import FormInput from "@/components/FormInput";
 import { useToast } from "@/components/Toast";
 import { useProfileStore } from "@/stores/profile/profileStore";
+import { ScreenBackground } from "@/components/ScreenBackground";
+import { useAppTheme, useThemeColors } from "@/lib/hooks/useAppTheme";
+import { sanitizeUserFacingMessage } from "@/lib/utils/sanitizeError";
+import { logger } from "@/lib/utils/logger";
 
 export default function EditProfileScreen() {
   const theme = useTheme();
+  const appTheme = useAppTheme();
+  const colors = useThemeColors();
   const router = useRouter();
   const { t } = useTranslation();
   const { showAlert } = useBottomSheetAlert();
@@ -43,8 +50,14 @@ export default function EditProfileScreen() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [street, setStreet] = useState("");
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState("");
   const hasRequestedProfile = useRef(false);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const streetInputRef = useRef<TextInput>(null);
+  const cityInputRef = useRef<TextInput>(null);
+  const countryInputRef = useRef<TextInput>(null);
 
   useEffect(() => {
     if (!profile) {
@@ -63,7 +76,17 @@ export default function EditProfileScreen() {
     setLastName(nextLast);
     setEmail(profile.email || "");
     setPhone(profile.phone || "");
-    setAddress(profile.address || "");
+    // Load address fields - prefer structured fields, fallback to parsing address string
+    setStreet(profile.street || "");
+    setCity(profile.city || "");
+    setCountry(profile.country || "");
+    // If structured fields don't exist but address does, try to parse it
+    if (!profile.street && !profile.city && !profile.country && profile.address) {
+      const addressParts = profile.address.split(",").map((part) => part.trim());
+      if (addressParts.length >= 1) setStreet(addressParts[0] || "");
+      if (addressParts.length >= 2) setCity(addressParts[1] || "");
+      if (addressParts.length >= 3) setCountry(addressParts[2] || "");
+    }
     setLoading(false);
   }, [profile, fetchProfile]);
 
@@ -73,7 +96,9 @@ export default function EditProfileScreen() {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       phone: phone.trim(),
-      address: address.trim(),
+      street: street.trim(),
+      city: city.trim(),
+      country: country.trim(),
     };
     return (
       normalized.firstName !==
@@ -81,9 +106,11 @@ export default function EditProfileScreen() {
       normalized.lastName !==
         (initialProfile.lastName || extractLastName(initialProfile)) ||
       normalized.phone !== (initialProfile.phone || "") ||
-      normalized.address !== (initialProfile.address || "")
+      normalized.street !== (initialProfile.street || "") ||
+      normalized.city !== (initialProfile.city || "") ||
+      normalized.country !== (initialProfile.country || "")
     );
-  }, [initialProfile, firstName, lastName, phone, address]);
+  }, [initialProfile, firstName, lastName, phone, street, city, country]);
 
   const onSave = async () => {
     if (!initialProfile) {
@@ -105,21 +132,76 @@ export default function EditProfileScreen() {
       setSaving(true);
       const trimmedFirst = firstName.trim();
       const trimmedLast = lastName.trim();
+
+      // Validate required fields
+      if (!trimmedFirst || !trimmedLast) {
+        showAlert({
+          title: t("common.error"),
+          message: t("validation.required") || "First name and last name are required.",
+        });
+        setSaving(false);
+        return;
+      }
+
+      // Build payload - name field doesn't exist in DB, so we don't send it
+      // Address fields: DB expects street, city, country as separate optional fields
+      const trimmedStreet = street.trim();
+      const trimmedCity = city.trim();
+      const trimmedCountry = country.trim();
+
       const payload: Partial<UserProfile> = {
         firstName: trimmedFirst,
         lastName: trimmedLast,
-        name: buildFullNameFromParts(trimmedFirst, trimmedLast),
-        phone: phone.trim(),
-        address: address.trim(),
+        phone: phone.trim(), // Empty string is valid to clear the field
+        // Send street, city, country as separate fields (all optional)
+        // Empty strings will be converted to null by backend
+        street: trimmedStreet || undefined,
+        city: trimmedCity || undefined,
+        country: trimmedCountry || undefined,
       };
+
+      // Optimistically update the profile store before API call completes
+      // This ensures the profile page shows updated name immediately
+      const currentProfile = profile;
+      if (currentProfile) {
+        const optimisticProfile: UserProfile = {
+          ...currentProfile,
+          firstName: trimmedFirst,
+          lastName: trimmedLast,
+          phone: phone.trim(),
+          street: trimmedStreet || undefined,
+          city: trimmedCity || undefined,
+          country: trimmedCountry || undefined,
+          // Derive name from firstName + lastName for immediate display
+          name: buildFullNameFromParts(trimmedFirst, trimmedLast),
+        };
+        // Optimistically update store state immediately
+        useProfileStore.setState({ profile: optimisticProfile });
+      }
+
       const updated = await updateProfile(payload);
 
-      setInitialProfile(updated);
-      setFirstName(updated.firstName || extractFirstName(updated));
-      setLastName(updated.lastName || extractLastName(updated));
-      setEmail(updated.email || "");
-      setPhone(updated.phone || "");
-      setAddress(updated.address || "");
+      // Update with server response (which may have additional fields)
+      // The store's updateProfile already updates the state, but we ensure name is set
+      const finalProfile: UserProfile = {
+        ...updated,
+        // Ensure name is derived from firstName + lastName for display
+        name: buildFullNameFromParts(
+          updated.firstName || trimmedFirst,
+          updated.lastName || trimmedLast,
+        ),
+      };
+      // Update store with final profile including derived name
+      useProfileStore.setState({ profile: finalProfile });
+
+      setInitialProfile(finalProfile);
+      setFirstName(finalProfile.firstName || extractFirstName(finalProfile));
+      setLastName(finalProfile.lastName || extractLastName(finalProfile));
+      setEmail(finalProfile.email || "");
+      setPhone(finalProfile.phone || "");
+      setStreet(finalProfile.street || "");
+      setCity(finalProfile.city || "");
+      setCountry(finalProfile.country || "");
 
       showToast({
         type: "success",
@@ -129,9 +211,14 @@ export default function EditProfileScreen() {
         }),
       });
     } catch (e: any) {
+      logger.error("Profile update error", e);
+      const errorMessage = sanitizeUserFacingMessage(
+        e?.response?.data?.error || e?.message,
+        t("errors.generic"),
+      );
       showAlert({
         title: t("common.error"),
-        message: e?.message || t("errors.generic"),
+        message: errorMessage,
       });
     } finally {
       setSaving(false);
@@ -143,29 +230,28 @@ export default function EditProfileScreen() {
       {Platform.OS === "ios" && (
         <Stack.Screen options={{ headerShown: false }} />
       )}
-      <SafeAreaView
-        style={[
-          styles.safeArea,
-          {
-            backgroundColor: theme.dark ? "#1f2937" : theme.colors.background,
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-          },
-        ]}
-        edges={["top", "bottom"]}
-      >
+      <ScreenBackground>
+        <SafeAreaView
+          style={[
+            styles.safeArea,
+            { backgroundColor: "transparent" },
+          ]}
+          edges={["top", "bottom"]}
+        >
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
         >
           <ScrollView
+              ref={scrollViewRef}
             contentContainerStyle={[
               styles.scrollContent,
-              { paddingBottom: insets.bottom },
+              { paddingBottom: Math.max(insets.bottom, 200) }, // Extra padding for keyboard
             ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
           >
             <View style={styles.headerRow}>
               <BackButton
@@ -174,14 +260,14 @@ export default function EditProfileScreen() {
               />
               <View style={styles.headerTextGroup}>
                 <Text
-                  style={[styles.screenTitle, { color: theme.colors.text }]}
+                    style={[styles.screenTitle, { color: colors.text }]}
                 >
                   {t("profile.editProfile")}
                 </Text>
                 <Text
                   style={[
                     styles.screenSubtitle,
-                    { color: theme.dark ? "#8E8E93" : "#64748B" },
+                      { color: appTheme.dark ? "#8E8E93" : "#64748B" },
                   ]}
                 >
                   {t("profile.editProfileSubtitle", {
@@ -199,7 +285,7 @@ export default function EditProfileScreen() {
                 <Text
                   style={[
                     styles.loadingText,
-                    { color: theme.dark ? "#8E8E93" : "#64748B" },
+                      { color: appTheme.dark ? "#8E8E93" : "#64748B" },
                   ]}
                 >
                   {t("common.loading")}
@@ -210,8 +296,8 @@ export default function EditProfileScreen() {
                 style={[
                   styles.card,
                   {
-                    backgroundColor: theme.dark ? "#111113" : "#FFFFFF",
-                    borderColor: theme.dark ? "#1F2937" : "#E2E8F0",
+                    backgroundColor: appTheme.dark ? "#111827" : colors.surface,
+                    borderColor: appTheme.dark ? "#1F2937" : "#E2E8F0",
                     paddingBottom: insets.bottom,
                   },
                 ]}
@@ -259,14 +345,60 @@ export default function EditProfileScreen() {
                   onChangeText={setPhone}
                   keyboardType="phone-pad"
                 />
-                <FormInput
-                  label={t("profile.address")}
-                  placeholder={t("profile.addressPlaceholder", {
-                    defaultValue: "Street, City, Country",
-                  })}
-                  value={address}
-                  onChangeText={setAddress}
-                />
+
+                    <View style={styles.addressSection}>
+                      <Text style={[styles.addressSectionLabel, { color: colors.text }]}>
+                        {t("profile.address", { defaultValue: "Address" })}
+                      </Text>
+                      <FormInput
+                        ref={streetInputRef}
+                        label={t("profile.street", { defaultValue: "Street" })}
+                        placeholder={t("profile.streetPlaceholder", {
+                          defaultValue: "Street address",
+                        })}
+                        value={street}
+                        onChangeText={setStreet}
+                        returnKeyType="next"
+                        onSubmitEditing={() => cityInputRef.current?.focus()}
+                        onFocus={() => {
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 300);
+                        }}
+                      />
+                      <FormInput
+                        ref={cityInputRef}
+                        label={t("profile.city", { defaultValue: "City" })}
+                        placeholder={t("profile.cityPlaceholder", {
+                          defaultValue: "City",
+                        })}
+                        value={city}
+                        onChangeText={setCity}
+                        returnKeyType="next"
+                        onSubmitEditing={() => countryInputRef.current?.focus()}
+                        onFocus={() => {
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 300);
+                        }}
+                      />
+                      <FormInput
+                        ref={countryInputRef}
+                        label={t("profile.country", { defaultValue: "Country" })}
+                        placeholder={t("profile.countryPlaceholder", {
+                          defaultValue: "Country",
+                        })}
+                        value={country}
+                        onChangeText={setCountry}
+                        returnKeyType="done"
+                        onSubmitEditing={() => countryInputRef.current?.blur()}
+                        onFocus={() => {
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 300);
+                        }}
+                      />
+                    </View>
 
                 <View style={styles.divider} />
 
@@ -274,12 +406,12 @@ export default function EditProfileScreen() {
                   <IconSymbol
                     name="info.circle"
                     size={18}
-                    color={theme.dark ? "#8E8E93" : "#64748B"}
+                        color={appTheme.dark ? "#8E8E93" : "#64748B"}
                   />
                   <Text
                     style={[
                       styles.metaText,
-                      { color: theme.dark ? "#8E8E93" : "#64748B" },
+                          { color: appTheme.dark ? "#8E8E93" : "#64748B" },
                     ]}
                   >
                     {t("profile.syncNotice", {
@@ -297,45 +429,47 @@ export default function EditProfileScreen() {
           style={[
             styles.actionBar,
             {
-              backgroundColor: theme.dark ? "#000000E6" : "transparent",
-              borderTopColor: theme.dark ? "#2C2C2E" : "#E2E8F0",
-              // paddingBottom: Math.max(insets.bottom, 16),
+              backgroundColor: appTheme.dark ? "#000000E6" : "transparent",
+              borderTopColor: appTheme.dark ? "#2C2C2E" : "#E2E8F0",
             },
           ]}
         >
-          <Pressable
+            <TouchableOpacity
             style={[
               styles.secondaryButton,
-              { borderColor: theme.dark ? "#1F2937" : "#CBD5F5" },
+                { borderColor: appTheme.dark ? "#1F2937" : "#CBD5F5" },
             ]}
             onPress={() => router.back()}
             disabled={saving}
+              activeOpacity={0.7}
           >
             <Text
               style={[
                 styles.secondaryButtonText,
-                { color: theme.dark ? "#E2E8F0" : "#1E293B" },
+                  { color: appTheme.dark ? "#E2E8F0" : "#1E293B" },
               ]}
             >
               {t("common.cancel")}
             </Text>
-          </Pressable>
-          <Pressable
+            </TouchableOpacity>
+            <TouchableOpacity
             style={[
               styles.primaryButton,
               { opacity: saving || !isDirty ? 0.6 : 1 },
             ]}
             onPress={onSave}
             disabled={saving || !isDirty}
+              activeOpacity={0.8}
           >
             {saving ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.primaryButtonText}>{t("common.save")}</Text>
             )}
-          </Pressable>
+            </TouchableOpacity>
         </View>
       </SafeAreaView>
+      </ScreenBackground>
     </>
   );
 }
@@ -388,16 +522,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   card: {
-    borderRadius: 20,
+    borderRadius: 16,
     paddingHorizontal: 18,
     paddingTop: 4,
     paddingBottom: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#0F172A",
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 16 },
-    shadowRadius: 24,
-    elevation: 3,
+    shadowColor: "#00C853",
+    shadowOpacity: 0.6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 8,
+    elevation: 6,
     gap: 6,
   },
   divider: {
@@ -413,6 +547,15 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     flex: 1,
+  },
+  addressSection: {
+    marginTop: 8,
+    gap: 8,
+  },
+  addressSectionLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: 4,
   },
   actionBar: {
     flexDirection: "row",
@@ -430,6 +573,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 14,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    // elevation: 3,
   },
   secondaryButtonText: {
     fontSize: 15,
@@ -442,6 +590,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 14,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
   },
   primaryButtonText: {
     fontSize: 15,

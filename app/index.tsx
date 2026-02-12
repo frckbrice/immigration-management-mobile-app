@@ -7,11 +7,12 @@ import { hasCompletedOnboarding } from "../lib/utils/onboarding";
 import { COLORS } from "../lib/constants";
 import { presenceService } from "@/lib/services/presenceService";
 import { useTranslation } from "@/lib/hooks/useTranslation";
+import { logger } from "@/lib/utils/logger";
 
-console.log("[App] index.tsx loaded");
+logger.info("[App] index.tsx loaded");
 
 export default function Index() {
-  console.log("[App] Index component rendering");
+  logger.debug("[App] Index component rendering");
   const { t } = useTranslation();
   const router = useRouter();
 
@@ -42,7 +43,7 @@ export default function Index() {
     }
     initRef.current = true;
 
-    console.log("[App] Index useEffect running");
+    logger.debug("[App] Index useEffect running");
 
     try {
       // Initialize auth state listener once
@@ -55,10 +56,10 @@ export default function Index() {
       const checkOnboarding = async () => {
         try {
           const completed = await hasCompletedOnboarding();
-          console.log("[App] Onboarding check:", completed);
+          logger.debug("[App] Onboarding check", { completed });
           setHasCompletedOnboardingState(completed);
         } catch (err) {
-          console.error("[App] Onboarding check error:", err);
+          logger.error("[App] Onboarding check error", err);
           setError(
             err instanceof Error ? err.message : "Failed to check onboarding",
           );
@@ -68,7 +69,7 @@ export default function Index() {
       };
       checkOnboarding();
     } catch (err) {
-      console.error("[App] Index initialization error:", err);
+      logger.error("[App] Index initialization error", err);
       setError(err instanceof Error ? err.message : "Initialization failed");
     }
   }, []);
@@ -82,19 +83,19 @@ export default function Index() {
     // If user hasn't completed onboarding, show get started (which leads to onboarding)
     // Get started and onboarding are treated as one feature
     if (!hasCompletedOnboardingState) {
-      console.log("[App] Navigating to get started (onboarding flow)");
+      logger.info("[App] Navigating to get started (onboarding flow)");
       router.replace("/getstarted");
       return;
     }
 
     // User has completed onboarding, check auth status
     if (isAuthenticated) {
-      console.log("[App] Navigating to home");
+      logger.info("[App] Navigating to home");
       router.replace("/(tabs)/(home)");
       return;
     }
 
-    console.log("[App] Navigating to login");
+    logger.info("[App] Navigating to login");
     router.replace("/login");
   }, [
     authLoading,
@@ -104,7 +105,7 @@ export default function Index() {
     router,
   ]);
 
-  console.log("[App] Index state:", {
+  logger.debug("[App] Index state", {
     authLoading,
     hasCompletedOnboardingState,
     isAuthenticated,

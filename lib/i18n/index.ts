@@ -5,6 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import en from "./locales/en.json";
 import fr from "./locales/fr.json";
+import { logger } from "@/lib/utils/logger";
 
 // Get device language as fallback
 const getDeviceLanguage = (): string => {
@@ -59,9 +60,7 @@ i18n.use(initReactI18next).init({
     }
   } catch (error) {
     // Silently fail - device language is already set
-    if (__DEV__) {
-      console.debug("Could not load stored language preference:", error);
-    }
+    logger.debug("Could not load stored language preference", error);
   }
 })();
 

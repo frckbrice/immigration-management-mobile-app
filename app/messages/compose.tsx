@@ -37,6 +37,7 @@ import Button from "@/components/button";
 import FormInput from "@/components/FormInput";
 import { useShallow } from "zustand/react/shallow";
 import type { Case, CaseAssignedAgent } from "@/lib/types";
+import { logger } from "@/lib/utils/logger";
 
 const formatServiceTypeLabel = (serviceType?: string) =>
   serviceType
@@ -95,7 +96,7 @@ export default function ComposeEmailScreen() {
     fetchCases()
       .then(() => setHasFetchError(false))
       .catch((error) => {
-        console.warn("[ComposeEmail] Failed to fetch cases", error);
+        logger.warn("[ComposeEmail] Failed to fetch cases", error);
         setHasFetchError(true);
       });
   }, [fetchCases]);

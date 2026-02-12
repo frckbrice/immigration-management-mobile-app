@@ -18,6 +18,7 @@ import Reanimated from "react-native-reanimated";
 import { appleRed, borderColor } from "@/constants/Colors";
 import { IconCircle } from "./IconCircle";
 import { IconSymbol } from "./IconSymbol";
+import { logger } from "@/lib/utils/logger";
 
 configureReanimatedLogger({ strict: false });
 
@@ -39,7 +40,7 @@ export default function ListItem({ listId }: { listId: string }) {
           if (process.env.EXPO_OS === "ios") {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
           }
-          console.log("delete");
+          logger.debug("ListItem delete action");
         }}
       >
         <Reanimated.View style={[styleAnimation, styles.rightAction]}>

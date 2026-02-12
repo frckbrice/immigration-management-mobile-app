@@ -180,7 +180,10 @@ export interface UserProfile {
   avatar?: string;
   profilePicture?: string;
   phone?: string;
-  address?: string;
+  address?: string; // Legacy field - kept for backward compatibility
+  street?: string;
+  city?: string;
+  country?: string;
 }
 
 export interface DashboardStats {

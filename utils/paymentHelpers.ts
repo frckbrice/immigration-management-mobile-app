@@ -3,6 +3,8 @@
  * Utility functions for handling payment-related operations
  */
 
+import { logger } from "@/lib/utils/logger";
+
 export interface PaymentParams {
   amount: number;
   description: string;
@@ -261,10 +263,10 @@ export const parsePaymentError = (error: any): string => {
 };
 
 /**
- * Log payment event (for debugging)
+ * Log payment event (for debugging) - only in development
  */
 export const logPaymentEvent = (event: string, data?: any): void => {
-  console.log(`[Payment] ${event}`, data || "");
+  logger.info(`[Payment] ${event}`, data ?? undefined);
 };
 
 /**

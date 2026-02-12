@@ -83,6 +83,10 @@
     "confirmPassword": "Confirm Password",
     "acceptTerms": "I accept the Terms and Conditions",
     "acceptPrivacy": "I accept the Privacy Policy",
+    "acceptGdpr": "I agree to the Privacy Policy (GDPR) and consent to the processing of my data.",
+    "invalidCredentials": "Invalid email or password.",
+    "accountDisabled": "This account has been disabled.",
+    "tooManyAttempts": "Too many attempts. Please try again later.",
     "registrationSuccess": "Registration Successful!",
     "checkEmail": "We've sent a verification email to your inbox. Please check your email and verify your account before logging in.",
     "continueToLogin": "Continue to Login",
@@ -703,7 +707,7 @@
     "passwordsDontMatch": "Passwords do not match",
     "passwordsDoNotMatch": "Passwords do not match",
     "confirmPasswordRequired": "Please confirm your password",
-    "acceptTerms": "You must accept Terms and Privacy Policy"
+    "acceptTerms": "You must accept the Privacy Policy (GDPR)"
   },
   "modals": {
     "standardModal": "Standard Modal",

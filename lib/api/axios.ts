@@ -51,13 +51,14 @@ const envSelectedApi = isProduction ? PROD_API || DEV_API : DEV_API || PROD_API;
 
 const candidateApiUrls = [
   // Prefer env/config (lets you swap between LAN/ngrok without code changes)
-  envSelectedApi,
+  // envSelectedApi,
   Constants.expoConfig?.extra?.apiUrl,
 
   // Common dev fallbacks
   // "http://192.168.43.155:3000/api",
-  "https://fa366dd28443.ngrok-free.app/api",
+  // "https://fa366dd28443.ngrok-free.app/api",
   // "http://localhost:3000/api",
+
 ];
 
 const API_BASE_URL =
@@ -66,10 +67,12 @@ const API_BASE_URL =
 
 if (__DEV__) {
   logger.info("API Client initialized", { baseURL: API_BASE_URL });
+  logger.info("production api url: ", envSelectedApi);
+  logger.info("api from next config file: ", Constants.expoConfig?.extra?.apiUrl)
 }
 
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: API_BASE_URL || "https://immigration-web-app-zeta.vercel.app/api",
   timeout: 30000,
   headers: {
     "Content-Type": "application/json",

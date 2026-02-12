@@ -47,15 +47,15 @@ import { acceptCall, rejectCall } from "@/lib/services/callInvitationService";
 import { VideoCallContainer } from "@/components/VideoCallContainer";
 import { useTranslation } from "@/lib/hooks/useTranslation";
 import { Vibration } from "react-native";
+import { ScreenBackground } from "@/components/ScreenBackground";
+import { sanitizeUserFacingMessage } from "@/lib/utils/sanitizeError";
 // Safely import SystemBars with fallback
 let SystemBars: React.ComponentType<{ style: "light" | "dark" }> | null = null;
 try {
   const edgeToEdgeModule = require("react-native-edge-to-edge");
   SystemBars = edgeToEdgeModule?.SystemBars || null;
 } catch (error) {
-  if (__DEV__) {
-    console.warn("SystemBars not available, will skip rendering", error);
-  }
+  logger.warn("SystemBars not available, will skip rendering", error);
 }
 
 // Error Boundary Component
@@ -73,9 +73,7 @@ class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    if (__DEV__) {
-      console.error("ErrorBoundary caught an error:", error, errorInfo);
-    }
+    logger.error("ErrorBoundary caught an error", { error, errorInfo });
     logger?.error("App Error Boundary:", {
       error: error.message,
       stack: error.stack,
@@ -104,10 +102,7 @@ class ErrorBoundary extends Component<
 
 SplashScreen.preventAutoHideAsync();
 
-// Debug: Log that the layout file is being loaded
-if (__DEV__) {
-  console.log("[App] _layout.tsx loaded");
-}
+logger.info("[App] _layout.tsx loaded");
 
 // Create React Query client
 const queryClient = new QueryClient({
@@ -120,9 +115,7 @@ const queryClient = new QueryClient({
 });
 
 function AppContent() {
-  if (__DEV__) {
-    console.log("[App] AppContent rendering");
-  }
+  logger.debug("[App] AppContent rendering");
 
   // Safely get color scheme with fallback
   let colorScheme: "light" | "dark" | null | undefined = "light";
@@ -131,9 +124,7 @@ function AppContent() {
     // Handle 'unspecified' and null cases
     colorScheme = scheme === "light" || scheme === "dark" ? scheme : "light";
   } catch (error) {
-    if (__DEV__) {
-      console.warn("Failed to get color scheme, using light as default", error);
-    }
+    logger.warn("Failed to get color scheme, using light as default", error);
     colorScheme = "light";
   }
 
@@ -199,9 +190,7 @@ function AppContent() {
     }, 1500);
   }, [stopIncomingAlert]);
 
-  if (__DEV__) {
-    console.log("[App] AppContent state:", { loaded, isAuthenticated });
-  }
+  logger.debug("[App] AppContent state", { loaded, isAuthenticated });
 
   useEffect(() => {
     // Hide splash screen after fonts load, or after a timeout
@@ -582,7 +571,10 @@ function AppContent() {
       });
       showToast({
         title: i18n.t("video.error") || "Call Error",
-        message: error.message || "Failed to accept call",
+        message: sanitizeUserFacingMessage(
+          error.message,
+          i18n.t("errors.generic") || "Something went wrong. Please try again.",
+        ),
         duration: 3000,
       });
       stopIncomingAlert();
@@ -669,79 +661,82 @@ function AppContent() {
   return (
     <ThemeProvider value={activeTheme}>
       {SystemBars && <SystemBars style={isDarkTheme ? "light" : "dark"} />}
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="getstarted" />
-        <Stack.Screen name="onboarding" />
-        <Stack.Screen name="login" />
-        <Stack.Screen name="register" />
-        <Stack.Screen name="forgot-password" />
-        <Stack.Screen name="reset-password" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="chat" />
-        <Stack.Screen name="case/[id]" />
-        <Stack.Screen name="cases/new" />
-        <Stack.Screen name="documents/upload" />
-        <Stack.Screen name="modal" options={{ presentation: "modal" }} />
-        <Stack.Screen
-          name="formsheet"
-          options={{ presentation: "formSheet" }}
-        />
-        <Stack.Screen
-          name="transparent-modal"
-          options={{ presentation: "transparentModal" }}
-        />
-      </Stack>
-      <StatusBar style={isDarkTheme ? "light" : "dark"} />
+      <ScreenBackground>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="getstarted" />
+          <Stack.Screen name="onboarding" />
+          <Stack.Screen name="login" />
+          <Stack.Screen name="register" />
+          <Stack.Screen name="forgot-password" />
+          <Stack.Screen name="reset-password" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="chat" />
+          <Stack.Screen name="case/[id]" />
+          <Stack.Screen name="cases/new" />
+          <Stack.Screen name="documents/upload" />
+          <Stack.Screen name="modal" options={{ presentation: "modal" }} />
+          <Stack.Screen
+            name="formsheet"
+            options={{ presentation: "formSheet" }}
+          />
+          <Stack.Screen
+            name="transparent-modal"
+            options={{ presentation: "transparentModal" }}
+          />
+        </Stack>
+        <StatusBar style={isDarkTheme ? "light" : "dark"} />
 
-      {/* Global Incoming Call Dialog */}
-      <IncomingCallDialog
-        invitation={incomingCall}
-        visible={!!incomingCall}
-        onAccept={handleAcceptCall}
-        onReject={handleRejectCall}
-      />
-
-      {/* Global Active Call (when call is accepted) */}
-      {activeCall && user && (
-        <VideoCallContainer
-          roomId={activeCall.roomId}
-          userId={user.uid}
-          userName={(
-            user.displayName ||
-            user.email ||
-            user.uid ||
-            "User"
-          ).trim()}
-          callType={activeCall.callMode}
-          onLeaveRoom={() => {
-            logger.info("[App] Leaving active call", {
-              invitationId: activeCall.invitationId,
-            });
-            // Best-effort end call so web/mobile stays in sync, but never block UI.
-            endCall(activeCall.invitationId).catch(() => undefined);
-            setActiveCall(null);
-          }}
-          onError={(error) => {
-            logger.error("[App] Call error", { error: error.message });
-            showToast({
-              title: i18n.t("video.error") || "Call Error",
-              message: error.message || "An error occurred during the call",
-              duration: 3000,
-            });
-            endCall(activeCall.invitationId).catch(() => undefined);
-            setActiveCall(null);
-          }}
+        {/* Global Incoming Call Dialog */}
+        <IncomingCallDialog
+          invitation={incomingCall}
+          visible={!!incomingCall}
+          onAccept={handleAcceptCall}
+          onReject={handleRejectCall}
         />
-      )}
+
+        {/* Global Active Call (when call is accepted) */}
+        {activeCall && user && (
+          <VideoCallContainer
+            roomId={activeCall.roomId}
+            userId={user.uid}
+            userName={(
+              user.displayName ||
+              user.email ||
+              user.uid ||
+              "User"
+            ).trim()}
+            callType={activeCall.callMode}
+            onLeaveRoom={() => {
+              logger.info("[App] Leaving active call", {
+                invitationId: activeCall.invitationId,
+              });
+              // Best-effort end call so web/mobile stays in sync, but never block UI.
+              endCall(activeCall.invitationId).catch(() => undefined);
+              setActiveCall(null);
+            }}
+            onError={(error) => {
+              logger.error("[App] Call error", { error: error.message });
+              showToast({
+                title: i18n.t("video.error") || "Call Error",
+              message: sanitizeUserFacingMessage(
+                error.message,
+                i18n.t("errors.generic") || "Something went wrong. Please try again.",
+              ),
+                duration: 3000,
+              });
+              endCall(activeCall.invitationId).catch(() => undefined);
+              setActiveCall(null);
+            }}
+          />
+        )}
+      </ScreenBackground>
     </ThemeProvider>
   );
 }
 
 export default function RootLayout() {
-  if (__DEV__) {
-    console.log("[App] RootLayout rendering");
-  }
+  logger.debug("[App] RootLayout rendering");
 
   try {
     return (
@@ -764,9 +759,7 @@ export default function RootLayout() {
       </ErrorBoundary>
     );
   } catch (error) {
-    if (__DEV__) {
-      console.error("[App] RootLayout error:", error);
-    }
+    logger.error("[App] RootLayout error", error);
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorTitle}>

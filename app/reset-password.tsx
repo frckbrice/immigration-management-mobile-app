@@ -25,6 +25,7 @@ import { logger } from "@/lib/utils/logger";
 import { useTranslation } from "@/lib/hooks/useTranslation";
 import { validatePassword } from "@/lib/utils/passwordValidation";
 import * as Linking from "expo-linking";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 
 export default function ResetPasswordScreen() {
   const theme = useTheme();
@@ -183,26 +184,7 @@ export default function ResetPasswordScreen() {
       }
     } catch (error: any) {
       logger.error("Password reset error", error);
-      let errorMessage = t("errors.generic");
-
-      if (error.response) {
-        const status = error.response.status;
-        const data = error.response.data;
-
-        if (status === 400) {
-          // Invalid/expired code or weak password
-          errorMessage =
-            data.error ||
-            t("auth.invalidResetLink") ||
-            "Invalid or expired reset link. Please request a new one.";
-        } else if (status === 500) {
-          errorMessage = data.error || data.message || t("errors.generic");
-        } else {
-          errorMessage = data.error || errorMessage;
-        }
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
+      const errorMessage = getUserFriendlyErrorMessage(error, t);
 
       showAlert({
         title: t("common.error"),

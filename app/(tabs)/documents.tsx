@@ -52,6 +52,7 @@ import SearchField from "@/components/SearchField";
 import { palette } from "@/styles/colors";
 import { useTemplatesStore } from "@/stores/templates/templatesStore";
 import { useToast } from "@/components/Toast";
+import { sanitizeUserFacingMessage } from "@/lib/utils/sanitizeError";
 
 type DocumentFilter = "all" | "pdf" | "doc" | "image";
 type DocumentStatus = "all" | "pending" | "approved" | "rejected";
@@ -523,11 +524,12 @@ export default function DocumentsScreen() {
           title: t("documents.downloadFailedTitle", {
             defaultValue: "Download failed",
           }),
-          message:
-            e?.message ||
+          message: sanitizeUserFacingMessage(
+            e?.message,
             t("documents.downloadFailedMessage", {
               defaultValue: "Unable to download this template.",
             }),
+          ),
           actions: [{ text: t("common.close"), variant: "primary" }],
         });
       } finally {
@@ -1551,17 +1553,14 @@ export default function DocumentsScreen() {
                                 colors.borderStrong,
                                 theme.dark ? 0.35 : 0.16,
                               ),
-                              shadowColor: withOpacity(
-                                colors.text,
-                                theme.dark ? 0.7 : 0.8,
-                              ),
+                              shadowColor: "#00C853",
                               shadowOffset: {
                                 width: 0,
-                                height: theme.dark ? 14 : 8,
+                                height: 4,
                               },
-                              shadowOpacity: theme.dark ? 0.45 : 0.18,
-                              shadowRadius: 24,
-                              elevation: 7,
+                              shadowOpacity: theme.dark ? 0.4 : 0.6,
+                              shadowRadius: 8,
+                              elevation: 6,
                               opacity: isDownloadingTemplate ? 0.85 : 1,
                             },
                           ]}
@@ -1976,11 +1975,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderRadius: 12,
     padding: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
     shadowRadius: 8,
-    elevation: 2,
+    elevation: 6,
   },
   tabButton: {
     flex: 1,
@@ -2049,11 +2048,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
   },
   uploadIcon: {
     width: 56,
@@ -2101,11 +2100,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
   },
   documentIcon: {
     width: 48,
@@ -2156,10 +2155,11 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 18,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    elevation: 4,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
     gap: 18,
   },
   templateHeader: {
@@ -2258,11 +2258,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
     marginBottom: 12,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    elevation: 6,
   },
   downloadIcon: {
     width: 44,

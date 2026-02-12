@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import * as Linking from "expo-linking";
 import Constants from "expo-constants";
+import { logger } from "@/lib/utils/logger";
 
 // Stripe configuration (prefer env/extra, fallback to placeholder)
 export const STRIPE_PUBLISHABLE_KEY =
@@ -22,4 +23,6 @@ export const MERCHANT_IDENTIFIER =
   (process.env as any)?.EXPO_PUBLIC_APPLE_MERCHANT_ID ||
   "merchant.com.yourapp";
 
-console.log("Stripe config initialized with URL scheme:", getStripeUrlScheme());
+logger.info("Stripe config initialized with URL scheme", {
+  urlScheme: getStripeUrlScheme(),
+});

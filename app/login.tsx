@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
   ScrollView,
-  Pressable,
+  TouchableOpacity,
   StyleSheet,
   View,
   Text,
@@ -28,6 +28,8 @@ import { logger } from "@/lib/utils/logger";
 import { useTranslation } from "@/lib/hooks/useTranslation";
 import { useProfileStore } from "@/stores/profile/profileStore";
 import { apiClient } from "@/lib/api/axios";
+import { ScreenBackground } from "@/components/ScreenBackground";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 
 export default function LoginScreen() {
   const theme = useTheme();
@@ -111,28 +113,7 @@ export default function LoginScreen() {
       router.replace("/(tabs)/(home)");
     } catch (error: any) {
       logger.error("Login error", error);
-      let errorMessage = "Failed to login. Please try again.";
-
-      switch (error.code) {
-        case "auth/invalid-email":
-          errorMessage = "Invalid email address.";
-          break;
-        case "auth/user-disabled":
-          errorMessage = "This account has been disabled.";
-          break;
-        case "auth/user-not-found":
-          errorMessage = "No account found with this email.";
-          break;
-        case "auth/wrong-password":
-          errorMessage = "Incorrect password.";
-          break;
-        case "auth/network-request-failed":
-          errorMessage = "Network error. Please check your connection.";
-          break;
-        default:
-          errorMessage = error.message || errorMessage;
-      }
-
+      const errorMessage = getUserFriendlyErrorMessage(error, t);
       setError(errorMessage);
       showAlert({ title: t("auth.login"), message: errorMessage });
     } finally {
@@ -147,29 +128,24 @@ export default function LoginScreen() {
           headerShown: false,
         }}
       />
-      <SafeAreaView
-        style={[
-          styles.container,
-          { backgroundColor: theme.dark ? "#1f2937" : theme.colors.background },
-        ]}
-        edges={["top"]}
-      >
-        <KeyboardAvoidingView
-          style={styles.keyboardView}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
-        >
-          <ScrollView
-            ref={scrollViewRef}
-            style={styles.scrollView}
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingBottom: Math.max(insets.bottom, 100) },
-            ]}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+      <ScreenBackground>
+        <SafeAreaView style={styles.container} edges={["top"]}>
+          <KeyboardAvoidingView
+            style={styles.keyboardView}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
           >
+            <ScrollView
+              ref={scrollViewRef}
+              style={styles.scrollView}
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingBottom: Math.max(insets.bottom, 100) },
+              ]}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+            >
             {/* Logo - Matching onboarding design */}
             <View style={styles.logoContainer}>
               <View style={styles.logoIconContainer}>
@@ -234,33 +210,35 @@ export default function LoginScreen() {
                   }, 100);
                 }}
                 labelRight={
-                  <Pressable
+                  <TouchableOpacity
                     onPress={() => router.push("/forgot-password")}
                     hitSlop={8}
+                    activeOpacity={0.85}
                   >
                     <Text style={styles.forgotText}>
                       {t("auth.forgotPassword")}
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 }
               />
             </View>
 
             {/* Login Button */}
-            <Pressable
+            <TouchableOpacity
               style={[
                 styles.loginButton,
                 isLoading && styles.loginButtonDisabled,
               ]}
               onPress={handleLogin}
               disabled={isLoading}
+              activeOpacity={0.9}
             >
               {isLoading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
                 <Text style={styles.loginButtonText}>{t("auth.login")}</Text>
               )}
-            </Pressable>
+            </TouchableOpacity>
 
             {/* Sign Up Link */}
             <View style={styles.signupContainer}>
@@ -272,13 +250,17 @@ export default function LoginScreen() {
               >
                 {t("auth.dontHaveAccount")}{" "}
               </Text>
-              <Pressable onPress={() => router.push("/register")}>
+              <TouchableOpacity
+                onPress={() => router.push("/register")}
+                activeOpacity={0.85}
+              >
                 <Text style={styles.signupLink}>{t("auth.signUp")}</Text>
-              </Pressable>
+              </TouchableOpacity>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </ScreenBackground>
     </>
   );
 }

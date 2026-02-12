@@ -343,7 +343,12 @@ export default function ProfileScreen() {
                 <Text
                   style={[styles.profileName, { color: theme.colors.text }]}
                 >
-                  {profile?.name || user?.displayName || "User"}
+                  {profile?.name ||
+                    (profile?.firstName && profile?.lastName
+                      ? `${profile.firstName} ${profile.lastName}`
+                      : profile?.firstName || profile?.lastName) ||
+                    user?.displayName ||
+                    "User"}
                 </Text>
                 <Text
                   style={[
@@ -692,7 +697,7 @@ export default function ProfileScreen() {
               styles.logoutButton,
               {
                 backgroundColor: colors.primary,
-                shadowColor: colors.backdrop,
+                shadowColor: "#00C853",
               },
             ]}
             onPress={handleLogout}
@@ -744,11 +749,11 @@ const styles = StyleSheet.create({
     padding: 24,
     alignItems: "center",
     marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 6,
   },
   avatarWrapper: {
     marginBottom: 16,
@@ -824,11 +829,11 @@ const styles = StyleSheet.create({
   menuGroup: {
     borderRadius: 16,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 6,
   },
   menuItem: {
     flexDirection: "row",
@@ -872,10 +877,11 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: "center",
     marginBottom: 16,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowColor: "#00C853",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.6,
     shadowRadius: 8,
-    elevation: 3,
+    elevation: 6,
   },
   logoutText: {
     fontSize: 16,

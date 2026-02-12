@@ -1,6 +1,7 @@
 // Global error logging for runtime errors
 
 import { Platform } from "react-native";
+import { logger } from "@/lib/utils/logger";
 
 // Simple debouncing to prevent duplicate errors
 const recentErrors: { [key: string]: boolean } = {};
@@ -42,11 +43,11 @@ const sendErrorToParent = (level: string, message: string, data: any) => {
         "*",
       );
     } else {
-      // Fallback to console if no parent window
-      console.error("🚨 ERROR (no parent):", level, message, data);
+      // Fallback to logger if no parent window (dev only)
+      logger.error(`ERROR (no parent): ${level} - ${message}`, data);
     }
   } catch (error) {
-    console.error("❌ Failed to send error to parent:", error);
+    logger.error("Failed to send error to parent", error);
   }
 };
 
@@ -123,7 +124,7 @@ export const setupErrorLogging = () => {
         timestamp: new Date().toISOString(),
       };
 
-      console.error("🚨 RUNTIME ERROR:", errorData);
+      logger.error("RUNTIME ERROR", errorData);
       sendErrorToParent("error", "JavaScript Runtime Error", errorData);
       return false; // Don't prevent default error handling
     };
@@ -136,7 +137,7 @@ export const setupErrorLogging = () => {
           timestamp: new Date().toISOString(),
         };
 
-        console.error("🚨 UNHANDLED PROMISE REJECTION:", errorData);
+        logger.error("UNHANDLED PROMISE REJECTION", errorData);
         sendErrorToParent("error", "Unhandled Promise Rejection", errorData);
       });
     }

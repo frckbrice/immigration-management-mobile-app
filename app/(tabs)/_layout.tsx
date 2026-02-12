@@ -5,7 +5,7 @@ import {
   StyleSheet,
   View,
   Text,
-  Pressable,
+  TouchableOpacity,
   type ViewStyle,
 } from "react-native";
 import { Tabs } from "expo-router";
@@ -133,7 +133,7 @@ export default function TabLayout() {
             const badgeKey = tab.routeName ?? tab.name ?? tab.route;
             const badgeCount = badgeKey ? (tabBadges[badgeKey] ?? 0) : 0;
             return (
-              <Pressable
+              <TouchableOpacity
                 key={tab.route}
                 style={[
                   styles.customTabItem,
@@ -148,6 +148,7 @@ export default function TabLayout() {
                 }}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
+                activeOpacity={0.85}
               >
                 <View style={styles.iconWrapper}>
                   <IconSymbol
@@ -171,7 +172,7 @@ export default function TabLayout() {
                 >
                   {tab.label}
                 </Text>
-              </Pressable>
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -227,7 +228,10 @@ export default function TabLayout() {
   return (
     <Tabs
       // @ts-expect-error sceneContainerStyle is supported by the navigator but missing in Expo Router's type
-      sceneContainerStyle={{ paddingBottom: sceneBottomPadding }}
+      sceneContainerStyle={{
+        paddingBottom: sceneBottomPadding,
+        backgroundColor: "transparent",
+      }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,

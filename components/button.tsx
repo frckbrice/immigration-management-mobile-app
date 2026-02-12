@@ -1,10 +1,10 @@
 import React from "react";
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextStyle,
+  TouchableOpacity,
   ViewStyle,
 } from "react-native";
 import { useAppTheme } from "@/lib/hooks/useAppTheme";
@@ -92,9 +92,10 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={onPress}
       disabled={disabled || loading}
+      activeOpacity={disabled || loading ? 1 : 0.85}
       style={[
         getVariantStyle(),
         {
@@ -104,6 +105,7 @@ export const Button: React.FC<ButtonProps> = ({
         },
         style,
       ]}
+      accessibilityRole="button"
     >
       {loading ? (
         <ActivityIndicator color={getTextColor()} />
@@ -123,7 +125,7 @@ export const Button: React.FC<ButtonProps> = ({
           {children}
         </Text>
       )}
-    </Pressable>
+    </TouchableOpacity>
   );
 };
 

@@ -20,6 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useScrollContext } from "@/contexts/ScrollContext";
+import { logger } from "@/lib/utils/logger";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -62,14 +63,12 @@ export default function FloatingTabBar({
   // Get scroll context to determine visibility
   const { shouldShowTabBar, isScrollingDown, isAtBottom } = useScrollContext();
 
-  console.log("[TabBar] Current pathname:", pathname);
-  console.log("[TabBar] Should show:", shouldShowTabBar);
-  console.log(
-    "[TabBar] isScrollingDown:",
+  logger.debug("[TabBar] TabBar state", {
+    pathname,
+    shouldShowTabBar,
     isScrollingDown,
-    "isAtBottom:",
     isAtBottom,
-  );
+  });
 
   // Improved active tab detection with better path matching
   const activeTabIndex = React.useMemo(() => {

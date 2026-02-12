@@ -24,6 +24,7 @@ import { useAuthStore } from "@/stores/auth/authStore";
 import { useToast } from "@/components/Toast";
 import { BackButton } from "@/components/BackButton";
 import { logger } from "@/lib/utils/logger";
+import { getUserFriendlyErrorMessage } from "@/lib/utils/sanitizeError";
 
 const PRIORITY_ACCENTS: Record<"LOW" | "NORMAL" | "HIGH" | "URGENT", string> = {
   LOW: "#38bdf8",
@@ -302,7 +303,7 @@ export default function NewCaseScreen() {
 
       // Handle subscription-related errors from backend
       const errorCode = error?.response?.data?.code;
-      const errorMessage = error?.response?.data?.error || error.message;
+      const errorMessage = getUserFriendlyErrorMessage(error, t);
 
       if (
         errorCode === "SUBSCRIPTION_REQUIRED" ||

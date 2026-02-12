@@ -1,6 +1,10 @@
-# immigration Travel Agency – Mobile Platform
+# Immigration Travel Agency – Mobile Platform
 
-> **Modern React Native application** powering an end-to-end immigration and travel services platform. Built with **Expo SDK 54**, **TypeScript**, and **React 19**, featuring real-time communication, secure document management, and seamless payment integration.
+> React Native app for end-to-end immigration and travel services. Built with **Expo SDK 54**, **TypeScript**, and **React 19** — real-time chat, document management, and Stripe payments.
+
+<p align="center">
+  <img src="assets/images/banners/mpe_1.jpeg" height="180" alt="mpe_1" /> <img src="assets/images/banners/mpe_2.jpeg" height="180" alt="mpe_2" /> <img src="assets/images/banners/mpe_3.jpeg" height="180" alt="mpe_3" /> <img src="assets/images/banners/mpe_5.jpeg" height="180" alt="mpe_5" /> <img src="assets/images/banners/mpe_8.jpeg" height="180" alt="mpe_8" /> <img src="assets/images/banners/mpe_9.jpeg" height="180" alt="mpe_9" />
+</p>
 
 [![React Native](https://img.shields.io/badge/React%20Native-0.81-blue?logo=react)](https://reactnative.dev/)
 [![Expo](https://img.shields.io/badge/Expo-SDK%2054-000020?logo=expo)](https://expo.dev/)
@@ -11,258 +15,94 @@
 
 ## Overview
 
-A production-ready mobile application that streamlines the immigration and travel services workflow. Clients can track cases, manage documents, communicate with advisors in real-time, and process payments—all within a polished, performant, and secure mobile experience.
-
-### Key Capabilities
-
-**Case Management** – Track immigration cases with real-time status updates  
-**Document Hub** – Upload, preview, and organize supporting documents with offline caching  
-**Real-time Chat** – Secure messaging powered by Firebase Realtime Database  
-**Push Notifications** – FCM-based notifications with deep linking  
-**Payment Integration** – Stripe-powered transactions with receipt management  
-**i18n Ready** – Full internationalization support (EN/FR)  
-**Adaptive Design** – Light/dark mode with system-aware theming  
+Production-ready mobile app for immigration and travel workflows: case tracking, document hub with offline support, real-time chat (Firebase), FCM push notifications, Stripe payments, and full i18n (EN/FR) with light/dark theme.
 
 ---
 
-## Architecture
+## Technical Highlights
 
-Built with modern best practices and a scalable, maintainable architecture:
+- **Expo SDK 54** with React Native 0.81 (New Architecture)
+- **TypeScript** (strict) and **React 19**
+- **Firebase** Auth & Realtime Database for chat and presence
+- **Stripe** React Native SDK for payments
+- **i18next** for EN/FR and light/dark theme
+- **TanStack Query v5** for server state
+- **Expo Router 6** file-based navigation
 
-### Core Stack
+---
 
-- **Framework**: React Native 0.81.5 + Expo SDK 54 (New Architecture enabled)
-- **Language**: TypeScript with strict mode
-- **Navigation**: Expo Router 6 (file-based routing with typed routes)
-- **State Management**: Zustand (domain-driven stores)
-- **Data Fetching**: TanStack Query v5 with caching & optimistic updates
-- **Authentication**: Firebase Authentication with secure token storage
-- **Real-time**: Firebase Realtime Database
-- **Payments**: Stripe React Native SDK
-- **Localization**: i18next with dynamic language switching
+## Architecture Patterns
 
-### Architecture Patterns
+- **File-based routing** — `app/` as the single source of truth for screens (tabs, auth, documents, legal)
+- **Domain stores** — Zustand for auth, cases, documents
+- **Layered lib** — `lib/` for services, hooks, API (Axios), and shared utils
+- **Reusable UI** — `components/` and `styles/` for theme and design system
 
-- **Domain-Driven Design** – Organized stores and services by business domain
-- **Service Layer** – Clean separation between UI, state, and API logic
-- **Error Boundaries** – Comprehensive error handling with graceful degradation
-- **Type Safety** – End-to-end TypeScript coverage with strict checks
-- **Performance** – Memoization, lazy loading, and optimized re-renders
+---
 
-### Project Structure
+## Key Capabilities
+
+| Area | Capability |
+|------|------------|
+| Cases | Case tracking and management |
+| Documents | Document hub with offline support |
+| Chat | Real-time chat (Firebase) and FCM push |
+| Payments | Stripe integration |
+| i18n & UI | Full EN/FR and light/dark theme |
+
+---
+
+## Tech Stack
+
+| Layer | Choice |
+|-------|--------|
+| Framework | React Native 0.81 + Expo SDK 54 (New Architecture) |
+| Language | TypeScript (strict) |
+| Navigation | Expo Router 6 (file-based) |
+| State | Zustand (domain stores) |
+| Data | TanStack Query v5, Firebase Auth & Realtime DB |
+| Payments | Stripe React Native SDK |
+| i18n | i18next |
+
+---
+
+## Project Structure
 
 ```
-app/                    # Expo Router file-based routes
-├── (tabs)/            # Tab navigation screens
-├── legal/             # Terms & Privacy policies
-├── documents/         # Document management flows
-└── ...
-
-stores/                 # Zustand state management
-├── auth/              # Authentication state
-├── cases/             # Case management state
-├── documents/         # Document state & caching
-└── ...
-
-lib/
-├── services/          # API integration layer
-├── hooks/             # Custom React hooks
-├── utils/             # Shared utilities
-└── api/               # Axios client with interceptors
-
-components/            # Reusable UI components
-contexts/              # React contexts (Theme, Scroll, etc.)
-styles/                # Design system & theming
+app/              # Expo Router screens (tabs, auth, documents, legal)
+stores/           # Zustand (auth, cases, documents)
+lib/              # services, hooks, api (Axios), utils
+components/       # Reusable UI
+styles/           # Theme & design system
 ```
 
 ---
 
 ## Quick Start
 
-### Prerequisites
-
-- **Node.js** 22+ and **pnpm**
-- **Expo CLI** (via `npx expo`)
-- **iOS**: Xcode 15+ (macOS only)
-- **Android**: Android Studio with SDK 33+
-
-### Installation
+**Prerequisites:** Node.js 22+, pnpm, Xcode 15+ (iOS), Android SDK 33+ (Android)
 
 ```bash
-# Clone repository
 git clone <repository-url>
 cd "patrick mobile 2"
-
-# Install dependencies
 pnpm install
-
-# Configure environment variables
-cp .env.example .env
-# Edit .env with your Firebase, Stripe, and API keys
+cp .env.example .env   # Add Firebase, Stripe, API keys
+pnpm dev               # Expo dev server
+pnpm ios               # iOS simulator
+pnpm android           # Android emulator
 ```
 
-### Configuration
-
-Set required environment variables in `app.config.ts` or `.env`:
-
-```env
-EXPO_PUBLIC_API_PROD_URL=https://api.production.com
-EXPO_PUBLIC_FIREBASE_API_KEY=your_key
-EXPO_PUBLIC_FIREBASE_PROJECT_ID=your_project
-EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=your_key
-# ... additional config
-```
-
-### Development
-
-```bash
-# Start Expo dev server
-pnpm dev
-
-# Run on iOS simulator
-pnpm ios
-
-# Run on Android emulator
-pnpm android
-
-# Run in web browser
-pnpm web
-```
+**Scripts:** `pnpm lint` · `pnpm type-check` · `pnpm format` · `pnpm test` · `pnpm test:ci` · `pnpm build:dev:ios` / `pnpm build:prod:android` (EAS)
 
 ---
 
-## Development Workflow
+## Testing
 
-### Code Quality
+- **Unit tests:** Jest with Babel; tests live in `__tests__/` (e.g. `__tests__/lib/utils/passwordValidation.test.ts`).
+- **Commands:** `pnpm test` (watch) and `pnpm test:ci` (single run with coverage).
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs on push/PR to `main` and `develop`: lint, type-check, and tests. If `EXPO_TOKEN` is set, it then triggers an EAS **preview** build for Android and iOS.
 
-```bash
-pnpm lint              # ESLint checks
-pnpm type-check        # TypeScript validation
-pnpm format            # Prettier formatting
-```
-
-### Building
-
-Using **EAS Build** for cloud builds:
-
-```bash
-# Development build
-pnpm build:dev:android
-pnpm build:dev:ios
-
-# Preview/Staging build
-pnpm build:preview:android
-pnpm build:preview:ios
-
-# Production build
-pnpm build:prod:android
-pnpm build:prod:ios
-```
-
----
-
-## Technical Highlights
-
-### State Management
-- **Zustand** with persistence middleware for offline-first experience
-- Domain-specific stores for modular state (auth, cases, documents, etc.)
-- Optimized selectors to minimize re-renders
-
-### Data Fetching
-- **TanStack Query** for server state with automatic caching
-- Optimistic updates for instant UI feedback
-- Background refetching and stale-while-revalidate patterns
-
-### Real-time Features
-- Firebase Realtime Database for live chat and presence
-- FCM push notifications with deep linking
-- Optimistic UI updates with conflict resolution
-
-### Security
-- Secure token storage via Expo SecureStore
-- HTTPS-only API communication with interceptors
-- Firebase Security Rules aligned with authenticated sessions
-- GDPR-compliant data handling
-
-### Performance
-- React 19 concurrent features (Suspense, transitions)
-- Memoization with `useMemo` and `useCallback`
-- Image optimization and lazy loading
-- Efficient list rendering with FlatList optimizations
-
-### Developer Experience
-- **TypeScript strict mode** for maximum type safety
-- **Expo Router** with typed routes for navigation
-- Hot reloading and fast refresh
-- Comprehensive error logging and monitoring
-
----
-
-## Features
-
-### User-Facing
-- Secure authentication with email/password and social login
-- Dashboard with case overview and quick actions
-- Case management with timeline tracking
-- Document upload, preview, and download with offline support
-- Real-time messaging with advisors
-- Push notifications with action handling
-- Payment processing and history
-- Profile management with image upload
-- FAQ and support contact integration
-- Legal document viewing (Terms, Privacy)
-
-### Developer Features
-- System-aware dark/light theme
-- Consistent design system with reusable components
-- Pull-to-refresh on data screens
-- Offline-first architecture with caching
-- Full i18n support (English/French)
-- Accessibility considerations
-- Error tracking and logging
-
----
-
-## Testing & Quality
-
-- TypeScript compilation checks
-- ESLint with React Native and Expo rules
-- CodeRabbit AI for automated code reviews and suggestions
-- Error boundaries for crash prevention
-- Logging service for production debugging
-
----
-
-## Deployment
-
-The app is configured for deployment via **Expo Application Services (EAS)**:
-
-- **Development**: Internal distribution for testing
-- **Preview**: Staging builds for QA
-- **Production**: App Store and Play Store releases
-
-Runtime versioning policy ensures smooth OTA updates via Expo Updates.
-
----
-
-## Security & Compliance
-
-- Secure token storage
-- Firebase Authentication with session persistence
-- Certificate pinning (configurable)
-- GDPR-compliant data handling
-- PCI-DSS compliant payment processing via Stripe
-
----
-
-## Contributing
-
-This project follows conventional commit messages and feature branch workflow. Please ensure:
-
-1. TypeScript compilation passes
-2. ESLint checks pass
-3. Manual testing on target platforms
-4. PR descriptions include testing notes and screenshots for UI changes
+To enable EAS builds in CI, add an [Expo access token](https://docs.expo.dev/accounts/programmatic-access/) as the `EXPO_TOKEN` repository secret.
 
 ---
 
@@ -272,11 +112,4 @@ MIT
 
 ---
 
-## Author
-
-**Avom Brice**  
-[Portfolio](https://maebrieporfolio.vercel.app)
-
----
-
-*Built with React Native and Expo*
+**Avom Brice** · [Portfolio](https://maebrieporfolio.vercel.app)

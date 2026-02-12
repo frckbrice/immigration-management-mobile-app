@@ -69,6 +69,10 @@
     "confirmPassword": "Confirmer le mot de passe",
     "acceptTerms": "J'accepte les Conditions d'utilisation",
     "acceptPrivacy": "J'accepte la Politique de confidentialité",
+    "acceptGdpr": "J'accepte la Politique de confidentialité (RGPD) et je consens au traitement de mes données.",
+    "invalidCredentials": "Email ou mot de passe incorrect.",
+    "accountDisabled": "Ce compte a été désactivé.",
+    "tooManyAttempts": "Trop de tentatives. Veuillez réessayer plus tard.",
     "registrationSuccess": "Inscription réussie",
     "checkEmail": "Veuillez vérifier votre boîte de réception pour vérifier votre email avant de vous connecter.",
     "passwordResetSent": "Réinitialisation du mot de passe envoyée",
@@ -680,7 +684,7 @@
     "invalidEmail": "Veuillez entrer une adresse email valide",
     "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères",
     "passwordsDontMatch": "Les mots de passe ne correspondent pas",
-    "acceptTerms": "Vous devez accepter les Conditions d'utilisation et la Politique de confidentialité"
+    "acceptTerms": "Vous devez accepter la Politique de confidentialité (RGPD)"
   },
   "modals": {
     "standardModal": "Modal standard",
